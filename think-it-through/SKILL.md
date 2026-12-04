@@ -2,7 +2,7 @@
 name: think-it-through
 description: Use when the user wants to think something through before it is built - an idea, a plan, a decision, a wish, or a pasted brain dump or voice note to sort out. Also "brainstorm", "rethink", "stress-test", "interview me", "grill me", in any language, mid-session too. Ends in one plan file that ship-it can build from.
 metadata:
-  version: "2.1.1"
+  version: "2.1.2"
   benchmark: "3946 bytes"
   origin: "Inspired by grill-me, github.com/mattpocock/skills (MIT)"
 ---
@@ -29,7 +29,7 @@ Early on, offer a cheaper path to the same goal, where there is one, and buildin
 
 ## Done
 
-Stop asking when the plan inputs of `ship-it` ("Lane", and "Before the build" in its `orchestrate.md`) are settled:
+Stop asking when the plan inputs of `ship-it` ("Build or plan first", and "Before the build" in its `orchestrate.md`) are settled:
 
 - **Intent:** why, what we want, what we do not want.
 - **Done-when:** each criterion binary, with who or what checks it.

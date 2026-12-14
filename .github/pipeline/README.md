@@ -2,7 +2,7 @@
 
 How a change gets from a branch to main in this repo and in the private skills repo. The rules are enforced by the gate on GitHub, by local git hooks and by a Claude Code hook. This page only lists the commands.
 
-`P` stands for this folder in the live clone of `byMarcoVogt/skills` (the private repo uses the same scripts).
+`P` stands for this folder in the live clone of `byMarcoVogt/workbench` (the private repo uses the same scripts).
 
 A skill lives in `skills/<name>/` (this repo) or in `<name>/` (the private repo's flat layout). The scripts read both and know a skill by its name: its tag, its link in the skills folder and the rule of one skill per pull request use the name, so a skill that moves between the layouts or the repos stays one skill.
 

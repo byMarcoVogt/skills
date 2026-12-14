@@ -110,27 +110,27 @@ Ids and numbers only: no titles, prompts or paths. Kinds and fields are only eve
 **In the Claude desktop app** (Code tab):
 
 1. Click **+** next to the prompt box, then **Plugins**.
-2. **Add marketplace**: `byMarcoVogt/mods`
+2. **Add marketplace**: `byMarcoVogt/workbench`
 3. **Add plugin**: `token-report`
 
 **From a terminal, no questions asked** (also for agents):
 
 ```bash
-claude plugin marketplace add byMarcoVogt/mods
-claude plugin install token-report@bymarcovogt-mods
+claude plugin marketplace add byMarcoVogt/workbench
+claude plugin install token-report@workbench
 ```
 
 `claude plugin list` then shows token-report as enabled. The band shows up in your next session.
 
-- **Update:** `claude plugin marketplace update bymarcovogt-mods`, then `claude plugin update token-report@bymarcovogt-mods`
-- **Uninstall:** `claude plugin uninstall token-report@bymarcovogt-mods`
+- **Update:** `claude plugin marketplace update workbench`, then `claude plugin update token-report@workbench`
+- **Uninstall:** `claude plugin uninstall token-report@workbench`
 
 Built and tested in the desktop app (Claude Code 2.1.309). The terminal is untested.
 
 ## Development
 
 ```bash
-git clone https://github.com/byMarcoVogt/mods
+git clone https://github.com/byMarcoVogt/workbench && cd workbench
 claude plugin test mods/token-report
 claude plugin validate mods/token-report
 ```

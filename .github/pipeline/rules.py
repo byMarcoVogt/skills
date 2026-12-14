@@ -102,6 +102,28 @@ def top_dir(path: str) -> str | None:
     return path.split("/", 1)[0] if "/" in path else None
 
 
+# Two layouts, one pipeline: the Workbench keeps each skill in skills/<name>/, skills-private keeps it flat in
+# <name>/. A skill is known by its name in both: tags, links and the one-skill-per-PR rule use the name.
+SKILLS_DIR = "skills"
+
+
+def skill_dir(path: str) -> str | None:
+    """The folder that holds a skill's SKILL.md, if this repo path belongs to a skill: skills/<name> or <name>."""
+    parts = path.split("/")
+    if parts[0] == SKILLS_DIR and len(parts) > 2:
+        return "/".join(parts[:2])
+    return parts[0] if len(parts) > 1 else None
+
+
+def skill_name(folder: str) -> str:
+    return folder.rsplit("/", 1)[-1]
+
+
+def skill_folders(name: str) -> list[str]:
+    """Where a skill of this name can live, the Workbench layout first."""
+    return [f"{SKILLS_DIR}/{name}", name]
+
+
 def protected_files(paths: list[str]) -> list[str]:
     return [p for p in paths if p.startswith(PROTECTED)]
 

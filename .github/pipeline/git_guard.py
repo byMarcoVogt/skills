@@ -153,8 +153,9 @@ def decide(payload: dict, cfg: dict) -> str | None:
     live = [r["path"] for r in cfg.get("repos", [])]
     slugs = [r["slug"] for r in cfg.get("repos", [])]
     worktrees = cfg.get("worktrees") or "\0"
-    linked = [str(Path(cfg["skills_dir"]).expanduser() / d.name) for p in live if Path(p).is_dir()
-              for d in Path(p).iterdir() if (d / "SKILL.md").exists()]
+    # a skill folder is <name>/ in a flat repo and skills/<name>/ in the Workbench; its link is named <name>
+    linked = [str(Path(cfg["skills_dir"]).expanduser() / s.parent.name) for p in live if Path(p).is_dir()
+              for s in [*Path(p).glob("*/SKILL.md"), *Path(p).glob("skills/*/SKILL.md")]]
 
     if tool in ("Edit", "Write", "NotebookEdit"):
         path = args.get("file_path") or args.get("notebook_path") or ""
@@ -218,7 +219,7 @@ def decide(payload: dict, cfg: dict) -> str | None:
             return (f"'git {sub}' would change the live copy of main. It is read-only here: "
                     "create a worktree (git worktree add) and work on a branch there.")
 
-    live_path = [re.escape(norm(x).rstrip("/")) + r"(/[\w.-]+)?[\"']?(\s|$)" for x in live + linked]
+    live_path = [re.escape(norm(x).rstrip("/")) + r"(/skills)?(/[\w.-]+)?/?[\"']?(\s|$)" for x in live + linked]
     for s in PIPELINE.finditer(command):            # a removal is judged within its own call or pipe
         r = next((r for r in REMOVE.finditer(s.group(0)) if not GIT_BEFORE.search(s.group(0)[:r.start()])), None)
         if not r:

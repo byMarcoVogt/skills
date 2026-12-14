@@ -14,19 +14,28 @@ from common import CONTEXTS, Failed, api, main, paged, run
 
 
 def _skills(paths, read_base, read_head) -> dict:
+    """{skill name: (SKILL.md at base, SKILL.md at head)}. A skill moved from <name>/ to skills/<name>/ is one
+    skill: its old SKILL.md is the base, its new one the head."""
     found = {}
-    for d in sorted({rules.top_dir(p) for p in paths} - {None}):
+    for d in sorted({rules.skill_dir(p) for p in paths} - {None}):
         base, head = read_base(f"{d}/SKILL.md"), read_head(f"{d}/SKILL.md")
         if base is not None or head is not None:
-            found[d] = (base, head)
+            old = found.get(rules.skill_name(d), (None, None))
+            found[rules.skill_name(d)] = (old[0] if base is None else base, old[1] if head is None else head)
     return found
 
 
-def _tree(repo: str, ref: str, skill: str) -> dict | None:
+def _tree(repo: str, ref: str, skill: str) -> tuple[str, dict] | None:
+    """The skill's folder at this ref and its files, {path inside the folder: blob id}, in either layout."""
     tree = api(f"repos/{repo}/git/trees/{ref}?recursive=1")
     if tree is None or tree.get("truncated"):
         return None
-    return {e["path"]: e["sha"] for e in tree["tree"] if e["type"] == "blob" and e["path"].startswith(skill + "/")}
+    for folder in rules.skill_folders(skill):
+        files = {e["path"][len(folder) + 1:]: e["sha"] for e in tree["tree"]
+                 if e["type"] == "blob" and e["path"].startswith(folder + "/")}
+        if "SKILL.md" in files:
+            return folder, files
+    return None
 
 
 def _undo_of(repo: str, title: str, head: str, skills: dict) -> str | None:
@@ -40,16 +49,19 @@ def _undo_of(repo: str, title: str, head: str, skills: dict) -> str | None:
                 and rules.parse_version(t.rpartition("--v")[2]) == version), None)
     if not tag:
         return None
-    old, new = _tree(repo, tag, skill), _tree(repo, head, skill)
-    if old is None or new is None or set(old) != set(new):
+    at_tag, at_head = _tree(repo, tag, skill), _tree(repo, head, skill)
+    if at_tag is None or at_head is None:
+        return None
+    (old_dir, old), (new_dir, new) = at_tag, at_head
+    if set(old) != set(new):
         return None
     for path in old:
         if old[path] == new[path]:
             continue
-        if path != f"{skill}/SKILL.md":
+        if path != "SKILL.md":
             return None
-        a = api(f"repos/{repo}/contents/{path}?ref={tag}", raw=True)
-        b = api(f"repos/{repo}/contents/{path}?ref={head}", raw=True)
+        a = api(f"repos/{repo}/contents/{old_dir}/{path}?ref={tag}", raw=True)
+        b = api(f"repos/{repo}/contents/{new_dir}/{path}?ref={head}", raw=True)
         if rules.without_version(a) != rules.without_version(b):
             return None
     return tag
@@ -84,7 +96,8 @@ def evaluate_local(base: str, head: str) -> dict:
     """What can be known before a PR exists: one skill per change, and a version that one of the titles allows."""
     def show(ref):
         return lambda p: run(["git", "show", f"{ref}:{p}"], check=False) or None
-    paths = run(["git", "diff", "--name-only", f"{base}...{head}"]).split()
+    # --no-renames: a moved skill lists its old and its new path, so the old SKILL.md is the base
+    paths = run(["git", "diff", "--name-only", "--no-renames", f"{base}...{head}"]).split()
     merge_base = run(["git", "merge-base", base, head]).strip()
     skills = _skills(paths, show(merge_base), show(head))
     tries = [rules.check_version(f"{kind}: x", skills) for kind in rules.BUMP]

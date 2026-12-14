@@ -463,6 +463,79 @@ class Guard(unittest.TestCase):
         self.assertIsNone(self.deny("rm -rf C:/Claude/.worktrees/skills/issue-3/tmp"))
 
 
+class GuardAppWorktrees(unittest.TestCase):
+    """Issue 43: the desktop app puts a session's worktree at <live root>/.claude/worktrees/<name>/. That worktree is
+    on its own branch and is no live copy, but the live root, its .claude folder and a plain folder there still are."""
+
+    def setUp(self):
+        import shutil
+        import subprocess
+        import tempfile
+        self.root = Path(tempfile.mkdtemp()).as_posix() + "/live"
+        self.addCleanup(shutil.rmtree, Path(self.root).parent, ignore_errors=True)
+        git = lambda *a: subprocess.run(["git", *a], cwd=self.root, check=True, capture_output=True)  # noqa: E731
+        Path(self.root).mkdir()
+        git("init", "-q", "-b", "main")
+        git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "x")
+        self.tree = self.root + "/.claude/worktrees/brave-otter-1a2b3c"     # a real one, made as the app makes it
+        git("worktree", "add", "-q", self.tree, "-b", "claude/brave-otter-1a2b3c")
+        self.plain = self.root + "/.claude/worktrees/just-a-folder"          # made by hand: no worktree
+        Path(self.plain).mkdir(parents=True)
+        self.cfg = {"skills_dir": "C:/Users/x/.claude/skills", "worktrees": "C:/Claude/.worktrees",
+                    "repos": [{"slug": "me/live", "path": self.root}]}
+
+    def write(self, path):
+        return git_guard.decide({"tool_name": "Write", "tool_input": {"file_path": path}, "cwd": "C:/x"}, self.cfg)
+
+    def deny(self, command, cwd, tool="Bash"):
+        return git_guard.decide({"tool_name": tool, "tool_input": {"command": command}, "cwd": cwd}, self.cfg)
+
+    def test_writes_in_the_apps_worktree_pass(self):
+        self.assertIsNone(self.write(self.tree + "/x.txt"))
+        self.assertIsNone(self.write(self.tree.replace("/", "\\") + "\\ship-it\\SKILL.md"))
+
+    def test_writes_in_the_live_copy_stay_refused(self):
+        for path in (self.root + "/x.txt", self.root + "/.claude/settings.json", self.root + "/.claude/worktrees/x.txt",
+                     self.plain + "/x.txt", self.tree + "/../../settings.json", self.tree + "/../just-a-folder/x.txt"):
+            self.assertIsNotNone(self.write(path), path)
+        Path(self.root, "demo").mkdir()
+        Path(self.root, "demo", "SKILL.md").write_text("x", encoding="utf-8")       # a linked skill folder
+        self.assertIn("link onto main", self.write("C:/Users/x/.claude/skills/demo/SKILL.md"))
+
+    def test_a_gitdir_file_that_does_not_point_back_is_no_worktree(self):
+        Path(self.plain, ".git").write_text(f"gitdir: {self.root}/.git/worktrees/brave-otter-1a2b3c\n", encoding="utf-8")
+        self.assertIsNotNone(self.write(self.plain + "/x.txt"))
+        Path(self.plain, ".git").write_text(f"gitdir: {self.root}/.git\n", encoding="utf-8")
+        self.assertIsNotNone(self.write(self.plain + "/x.txt"))
+
+    def test_git_in_the_apps_worktree_works_on_its_own_branch(self):
+        for c in ("git add -A && git commit -m 'fix: x'", "git checkout -b other", "git push -u origin claude/x"):
+            self.assertIsNone(self.deny(c, cwd=self.tree), c)
+        self.assertIsNone(self.deny(f"git -C {self.tree} commit -m x", cwd="C:/elsewhere"))
+        self.assertIsNone(self.deny("rm -rf build", cwd=self.tree))
+        self.assertIsNone(self.deny(f"cd {self.tree} && rm notes.txt", cwd="C:/elsewhere"))
+
+    def test_git_rules_still_hold_in_the_apps_worktree(self):
+        for c in ("git push origin main", "git push --force", "git commit --no-verify -m x", "gh pr merge 3"):
+            self.assertIsNotNone(self.deny(c, cwd=self.tree), c)
+
+    def test_git_in_the_live_root_or_a_plain_folder_stays_refused(self):
+        for cwd in (self.root, self.plain, self.root + "/.claude"):
+            self.assertIsNotNone(self.deny("git commit -m x", cwd=cwd), cwd)
+        self.assertIsNotNone(self.deny(f"cd {self.plain} && rm notes.txt", cwd="C:/elsewhere"))
+        self.assertIsNotNone(self.deny(f"rm -rf {self.root}/.claude", cwd="C:/elsewhere"))
+
+    def test_a_command_that_leaves_the_apps_worktree_is_judged_where_it_lands(self):
+        # review findings on PR 73: a relative step out of the worktree reaches the live copy
+        self.assertIsNotNone(self.deny(f"cd {self.tree} && rm -rf ../just-a-folder", cwd="C:/elsewhere"))
+        self.assertIsNotNone(self.deny(f"cd {self.tree} && rm -rf ../../../x.txt", cwd="C:/elsewhere"))
+        self.assertIsNotNone(self.deny("cd ../../.. && git add -A", cwd=self.tree))
+        self.assertIsNotNone(self.deny(f"git archive -o {self.root}/snap.zip HEAD", cwd=self.tree))
+        self.assertIsNotNone(self.deny("git archive -o ../../../snap.zip HEAD", cwd=self.tree))
+        self.assertIsNone(self.deny("git archive -o snap.zip HEAD", cwd=self.tree))
+        self.assertIsNone(self.deny("cd sub && git add -A && cd .. && rm -rf build", cwd=self.tree))
+
+
 LIVE, PRIV = "C:/Claude/skills", "C:/Claude/skills-private"
 
 

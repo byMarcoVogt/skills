@@ -1,6 +1,10 @@
 {
   "name": "workbench",
   "description": "Agent skills and the pipeline that ships them: each skill lives in skills/<name>/SKILL.md.",
-  "author": { "name": "byMarcoVogt" },
-  "license": "MIT"
+  "author": {
+    "name": "byMarcoVogt"
+  },
+  "license": "MIT",
+  "repository": "https://github.com/byMarcoVogt/workbench",
+  "homepage": "https://github.com/byMarcoVogt/workbench"
 }

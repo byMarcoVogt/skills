@@ -1,6 +1,6 @@
 # States
 
-The board's Workflow als State Machine and its Source of Truth, one GitHub Project. Every work item, issue or plan, has exactly one state: its Status in one GitHub Project over both repos (`byMarcoVogt/skills` and `byMarcoVogt/skills-private`). The skills are only the moves between states. Small work, Large work and a night of many items are not three pipelines but three paths through the same row. Nothing reacts on its own: each skill asks the Project for what lies in its state.
+The board's Workflow als State Machine and its Source of Truth, one GitHub Project. Every work item, issue or plan, has exactly one state: its Status in one GitHub Project over both repos (`byMarcoVogt/workbench` and `byMarcoVogt/skills-private`). The skills are only the moves between states. Small work, Large work and a night of many items are not three pipelines but three paths through the same row. Nothing reacts on its own: each skill asks the Project for what lies in its state.
 
 This file is the one home of the states. The Project is the one list, the Single Source of Truth: no second editable list, label or file beside it says what state an item is in.
 

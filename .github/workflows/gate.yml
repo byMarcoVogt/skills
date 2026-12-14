@@ -33,7 +33,7 @@ jobs:
       - name: Get the pipeline scripts from main
         uses: actions/checkout@v4
         with:
-          repository: byMarcoVogt/skills
+          repository: byMarcoVogt/workbench
           ref: main
           sparse-checkout: .github/pipeline
           persist-credentials: false

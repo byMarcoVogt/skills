@@ -1,7 +1,7 @@
-# The shared header of process/header.md in byMarcoVogt/skills, as an issue form.
+# The shared header of process/header.md in byMarcoVogt/workbench, as an issue form.
 # That file is the home of the fields: change them there first, then here and in the other repo's copy.
 name: Work item
-description: A fix, a change or an idea, with the shared header of process/header.md in byMarcoVogt/skills.
+description: A fix, a change or an idea, with the shared header of process/header.md in byMarcoVogt/workbench.
 body:
   - type: textarea
     id: intent

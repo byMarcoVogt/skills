@@ -4,7 +4,7 @@ Agent Skills I built for my own daily work with Claude Code and Codex. Each one 
 
 | Skill | What it does |
 |---|---|
-| [Slides](slides) | Builds a deck in Claude Slides in my design system, and measures every slide against it before I see it. |
+| [Slides](skills/slides) | Builds a deck in Claude Slides in my design system, and measures every slide against it before I see it. |
 
 Principles: [PRINCIPLES.md](PRINCIPLES.md). License: [MIT](LICENSE).
 

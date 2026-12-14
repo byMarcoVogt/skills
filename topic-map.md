@@ -1,6 +1,6 @@
 # Topic map
 
-Each topic with the one file that owns it, and the slice that owns the row while the Workbench roadmap is built. A topic already here is changed in its file and pointed to from elsewhere; a new topic adds a row. Paths are in this repo unless marked `skills-private`. A path marked planned does not exist yet; the owner who creates it corrects the row.
+Each topic with the one file that owns it, and the slice that owns the row while the Workbench roadmap is built. A topic already here is changed in its file and pointed to from elsewhere; a new topic adds a row. Paths are in this repo unless marked otherwise. A path marked planned does not exist yet; the owner who creates it corrects the row.
 
 | Topic | Owning file | Owner |
 |---|---|---|
@@ -19,5 +19,5 @@ Each topic with the one file that owns it, and the slice that owns the row while
 | Nightshift contract | `nightshift/SKILL.md` (planned) | A4 |
 | Run Log fields, helper contract | Run Log helper file (planned) | A5 |
 | Rule log, rule lifecycle | `retro` skill (planned) | A6 |
-| Snippet proposal | skills-private `plans/2026-12-snippets-proposal.md` (planned) | B5 |
-| Eval proposal | skills-private `plans/2026-12-evals-proposal.md` (planned) | B4 |
+| Snippet proposal | a plan in the owner's private repo (planned) | B5 |
+| Eval proposal | a plan in the owner's private repo (planned) | B4 |

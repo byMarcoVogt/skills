@@ -46,7 +46,7 @@ Not a step in the process, but rules that hold everywhere. Written down once, he
 | Project `AGENTS.md` | Facts about the repo: layout, commands, peculiarities | Only in that repo; its `CLAUDE.md` only imports it (`@AGENTS.md`) |
 | Project Overrides | A fixed section `## Overrides` in the project's `AGENTS.md`, one line per deviation, each with its reason. Example: no auto-merge in this repo | Skills read it first; without a line the default holds. Added only after a concrete incident, never in advance |
 | Memory (still a proposal) | Only what was learned, as `retro` proposes it | Always loaded, so kept lean |
-| Checks and hooks | Rules a script can enforce | In the project repo, never global |
+| Checks and hooks | Rules a script can enforce | Checks in the project repo; a hook that guards the machine itself (such as the live-copy guard) may be global |
 
 ## One home
 

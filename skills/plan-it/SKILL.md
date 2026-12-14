@@ -2,7 +2,7 @@
 name: plan-it
 description: "Use when a plan is asked for, a choice is the owner's, or a build is too big or risky to start from an issue. A small clear fix needs no plan: ship-it. Many plans across sessions: nightshift."
 metadata:
-  version: "0.5.1"
+  version: "0.5.2"
 ---
 
 Write the plan that `ship-it` builds from. A fresh session must be able to build from it without this conversation. Its size follows the work: a few lines for a clear change, a page for a big build.
@@ -17,7 +17,7 @@ A plan says:
 - what only the owner can do
 - done-when
 
-Write the plan in Markdown. Save it in `plans/` of the repo it will be built in. It starts with the shared header as YAML frontmatter: the four fields of `process/header.md` in `byMarcoVogt/skills`, with that file's keys, order and values, and nothing else in the frontmatter. Its done-when are the header's Acceptance Criteria. Each plan gets one tracking issue that links to its file, as `process/states.md` there says. In a skill repo the main folder is a read-only copy: write it in a worktree and merge by pull request, as an untracked file there blocks its next update. Name the repo and check `ship-it` can build there. The owner reads it as an `explain-it-to-me` page: the plan stays the builder's text, reasons and sources stand beside it.
+Write the plan in Markdown. Save it in `plans/` of the repo it will be built in. It starts with the shared header as YAML frontmatter: the four fields of `process/header.md` in the Workbench, with that file's keys, order and values, and nothing else in the frontmatter. Its done-when are the header's Acceptance Criteria. Each plan gets one tracking issue that links to its file, as `process/states.md` there says. In a skill repo the main folder is a read-only copy: write it in a worktree and merge by pull request, as an untracked file there blocks its next update. Name the repo and check `ship-it` can build there. The owner reads it as an `explain-it-to-me` page: the plan stays the builder's text, reasons and sources stand beside it.
 
 Before writing, settle what you can without the owner. What the files answer is looked up. Where a measurement, sample or prototype can decide or strongly sway a choice, run it now and write down the result. Ask the owner only what no run settles.
 

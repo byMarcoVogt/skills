@@ -191,8 +191,12 @@ def main(argv=None) -> int:
     else:
         cols = ("work_item.id", "work_item.stage", "model", "input_tokens", "output_tokens",
                 "duration_s", "work_item.outcome", "work_item.retries", "session.id")
-        cell = lambda r, c: "(no export)" if c == "model" and r.get("export_missing") else \
-            "" if r.get(c) is None else str(r.get(c))
+        def cell(r, c):
+            if c == "model" and r.get("export_missing"):
+                return "(no export)"
+            if c == "work_item.stage" and r.get("shared_session"):
+                return f"{r[c]} (shared session)"
+            return "" if r.get(c) is None else str(r.get(c))
         table = [cols] + [tuple(cell(r, c) for c in cols) for r in rows]
         widths = [max(len(t[i]) for t in table) for i in range(len(cols))]
         for t in table:

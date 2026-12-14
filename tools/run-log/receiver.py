@@ -20,6 +20,7 @@ Start:  python tools/run-log/receiver.py [--dir DIR] [--port 4318]
 """
 import argparse
 import json
+import os
 import pathlib
 import sys
 import threading
@@ -33,7 +34,8 @@ _lock = threading.Lock()
 
 
 class Server(ThreadingHTTPServer):
-    allow_reuse_address = False   # on Windows reuse would let a second copy bind the same port
+    # On Windows address reuse lets a second copy bind the same port; elsewhere it only allows a quick restart.
+    allow_reuse_address = os.name != "nt"
 
 
 def make_handler(out_dir: pathlib.Path):
@@ -50,8 +52,13 @@ def make_handler(out_dir: pathlib.Path):
             except ValueError:
                 return self._reply(400, {"error": "body is not JSON"})
             day = datetime.now(timezone.utc).strftime("%Y-%m-%d")
-            with _lock, open(out_dir / f"{signal}-{day}.jsonl", "a", encoding="utf-8", newline="\n") as f:
-                f.write(line + "\n")
+            with _lock, open(out_dir / f"{signal}-{day}.jsonl", "a+b") as f:
+                # a line cut off by an earlier stop is closed first, so this batch stays its own line
+                lead = b""
+                if f.seek(0, 2):
+                    f.seek(-1, 2)
+                    lead = b"" if f.read(1) == b"\n" else b"\n"
+                f.write(lead + line.encode("utf-8") + b"\n")
             self._reply(200, {})
 
         def _reply(self, code, payload):

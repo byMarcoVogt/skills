@@ -361,7 +361,8 @@ class EffortScaling(unittest.TestCase):
         self.assertFalse(rules.small_two_way("Size: Smaller\nDoor: two-way"))
 
     def test_a_value_has_to_end_its_line(self):
-        for body in ("Size: Small or Large\nDoor: two-way", "Size: Small\nDoor: two-way, pending confirmation"):
+        for body in ("Size: Small or Large\nDoor: two-way", "Size: Small\nDoor: two-way, pending confirmation",
+                     "Size: Small\nDoor: two-way\nSize: Large (scope expanded)"):
             self.assertFalse(rules.small_two_way(body), body)
         self.assertTrue(rules.small_two_way("Size: Small.\r\nDoor: two-way\r\n"))
 

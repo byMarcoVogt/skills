@@ -3,3 +3,4 @@
 *.local.*
 mine/
 .route/
+__pycache__/

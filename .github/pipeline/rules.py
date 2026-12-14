@@ -22,9 +22,10 @@ PROTECTED = (".github/",)            # the checks that judge a PR, the guards an
 # Effort scaling (its table lives in ship-it/SKILL.md): a pull request declares its Size and its door in its body,
 # one line each, "Size: Small" and "Door: two-way". The gate trusts that declaration only for paths it does not
 # decide itself: a change under PROTECTED is one-way whatever the body says.
-# The value has to end its line, so "Size: Small or Large" or "Door: two-way, pending" is no declaration.
-SIZE = re.compile(r"^[ \t]*Size:[ \t]*(Small|Large)[ \t]*\.?[ \t]*\r?$", re.I | re.M)
-DOOR = re.compile(r"^[ \t]*Door:[ \t]*(one-way|two-way)[ \t]*\.?[ \t]*\r?$", re.I | re.M)
+# Every line that starts with "Size:" or "Door:" counts, whatever follows: a value that is not exactly Small or
+# two-way ("Small or Large", "Large (scope expanded)") keeps the PR on the strict row.
+SIZE = re.compile(r"^[ \t]*Size:(.*)$", re.I | re.M)
+DOOR = re.compile(r"^[ \t]*Door:(.*)$", re.I | re.M)
 BUMP = {"fix": 2, "feat": 1, "feat!": 0}   # which part of MAJOR.MINOR.PATCH goes up
 
 
@@ -108,8 +109,9 @@ def protected_files(paths: list[str]) -> list[str]:
 def small_two_way(body: str | None) -> bool:
     """True only when the body declares Size Small and Door two-way, and nothing else. No declaration, or two that
     disagree, counts as Large and one-way: the strict row."""
-    sizes = {m.lower() for m in SIZE.findall(body or "")}
-    doors = {m.lower() for m in DOOR.findall(body or "")}
+    clean = lambda v: v.strip().rstrip(".").strip().lower()
+    sizes = {clean(m) for m in SIZE.findall(body or "")}
+    doors = {clean(m) for m in DOOR.findall(body or "")}
     return sizes == {"small"} and doors == {"two-way"}
 
 

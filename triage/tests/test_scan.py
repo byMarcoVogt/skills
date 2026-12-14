@@ -62,6 +62,10 @@ class Header(unittest.TestCase):
         body = FULL.replace("none\n", "\n\nSteps: run it twice.\n")
         self.assertIn("dependencies", scan.describe(issue(body))["missing"])
 
+    def test_blank_dependencies_with_a_reference_in_notes_is_missing(self):
+        body = FULL.replace("none\n", "\n\nChecked against #47 before filing.\n")
+        self.assertIn("dependencies", scan.describe(issue(body))["missing"])
+
     def test_dependencies_as_references_are_read(self):
         body = FULL.replace("none\n", "- owner/repo#12\n- plans/2026-12-x.md\n")
         self.assertEqual(scan.describe(issue(body))["missing"], [])
@@ -95,6 +99,10 @@ class Verdict(unittest.TestCase):
         body = FULL
         c = f"<!-- triage: verdict=Backlog sha={scan.body_sha(body)} reason=missing: size, dependencies -->"
         self.assertEqual(scan.describe(issue(body, [c]))["verdict"]["reason"], "missing: size, dependencies")
+
+    def test_test_pending_is_never_kept(self):
+        c = f"<!-- triage: verdict=Backlog sha={scan.body_sha(FULL)} reason=test-pending: #9 -->"
+        self.assertTrue(scan.describe(issue(FULL, [c]))["changed"])
 
     def test_newest_marker_wins(self):
         d = scan.describe(issue(FULL, ["old", self.marker(FULL, "Backlog"), self.marker(FULL, "Draft")]))

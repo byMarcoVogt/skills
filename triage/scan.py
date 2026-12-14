@@ -33,22 +33,24 @@ def body_sha(body: str) -> str:
 
 def header(body: str) -> dict:
     """The four header fields from `### ` sections; None where a field is absent, empty or `_No response_`."""
-    sections, name, lines = {}, None, []
+    raw, name, lines = {}, None, []
     for line in (body or "").replace("\r\n", "\n").split("\n"):
         m = re.match(r"^###\s+(.+?)\s*$", line)
         if m:
             if name is not None:
-                sections[name] = "\n".join(lines).strip()
+                raw[name] = "\n".join(lines)
             name, lines = m.group(1).strip().lower(), []
         elif name is not None:
             lines.append(line)
     if name is not None:
-        sections[name] = "\n".join(lines).strip()
+        raw[name] = "\n".join(lines)
+    sections = {k: v.strip() for k, v in raw.items()}
     out = {}
     for label, key in FIELDS:
         value = sections.get(label.lower())
         if value is not None and key in ONE_PARAGRAPH:
-            value = value.split("\n\n")[0].strip()
+            # The form writes one blank line under the heading; more means the field was left blank.
+            value = "" if raw[label.lower()].startswith("\n\n") else value.split("\n\n")[0].strip()
         out[key] = None if value is None or value.strip().lower() in EMPTY else value
     if out["size"] is not None and out["size"].strip() not in ("Small", "Large"):
         out["size"] = None
@@ -89,7 +91,8 @@ def describe(issue: dict) -> dict:
         "missing": [key for _, key in FIELDS if fields[key] is None],
         "body_sha": sha,
         "verdict": verdict,
-        "changed": None if verdict is None else (verdict["sha"] != sha or after > 0 or not verdict["reason"]),
+        "changed": None if verdict is None else (verdict["sha"] != sha or after > 0 or not verdict["reason"]
+                                                 or verdict["reason"].startswith("test-pending")),
     }
 
 

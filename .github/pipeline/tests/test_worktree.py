@@ -103,6 +103,17 @@ class Sweep(unittest.TestCase):
         self.assertIn("- removed: ", self.lines(write=True))
         self.assertFalse(path.exists())
 
+    def test_a_tracked_file_in_pycache_counts_as_a_change(self):
+        path, _ = self.tree("tracked-cache")
+        (path / "__pycache__").mkdir()
+        (path / "__pycache__" / "kept.txt").write_text("v1", encoding="utf-8")
+        git("add", "-f", "-A", cwd=path)
+        git("commit", "-q", "-m", "tracked cache", cwd=path)
+        self.prs["tracked-cache"] = [pr(1, "tracked-cache", git("rev-parse", "HEAD", cwd=path))]
+        (path / "__pycache__" / "kept.txt").write_text("v2", encoding="utf-8")
+        self.assertIn("(tracked-cache): merged PR #1, but changed: 1 file(s)", self.lines(write=True))
+        self.assertEqual((path / "__pycache__" / "kept.txt").read_text(encoding="utf-8"), "v2")
+
     def test_changes_keep_it(self):
         cases = {"tracked": lambda p: (p / "a.txt").write_text("changed", encoding="utf-8"),
                  "untracked": lambda p: (p / "new.txt").write_text("x", encoding="utf-8"),
@@ -160,8 +171,31 @@ class Sweep(unittest.TestCase):
         got = {"head": {"ref": "x", "repo": {"full_name": "someone/repo"}}, "base": {"ref": "main"}}
         mine = {"head": {"ref": "x", "repo": {"full_name": "me/repo"}}, "base": {"ref": "main"}}
         gone = {"head": {"ref": "x", "repo": None}, "base": {"ref": "main"}}
-        with mock.patch.object(worktree, "api", lambda path: [got, mine, gone]):
+        other_base = {"head": {"ref": "x", "repo": {"full_name": "me/repo"}}, "base": {"ref": "dev"}}
+        with mock.patch.object(worktree, "api", lambda path: [got, mine, gone, other_base]):
             self.assertEqual(REAL_PULLS(SLUG, "x"), [mine])
+
+    def test_a_repo_github_does_not_show_is_unknown_not_no_pr(self):
+        """gh gives None for a 404, e.g. when the token lost access to a private repo."""
+        self.tree("hidden")
+        with mock.patch.object(worktree, "pulls", REAL_PULLS), mock.patch.object(worktree, "api", lambda path: None):
+            out = self.lines(write=True)
+        self.assertIn("(hidden): unknown: GitHub could not be asked", out)
+
+    def test_a_removal_git_refuses_keeps_the_branch(self):
+        path, _ = self.merged("refused")
+        real = worktree.run
+
+        def run(args, cwd=None, check=True, stdin=None):
+            if args[1:3] == ["worktree", "remove"]:
+                raise worktree.Failed("git worktree remove ...: Permission denied")
+            return real(args, cwd=cwd, check=check, stdin=stdin)
+
+        with mock.patch.object(worktree, "run", run):
+            out = self.lines(write=True)
+        self.assertIn("could not be removed", out)
+        self.assertTrue(path.exists())
+        self.assertTrue(self.branch_exists("refused"))
 
     # ---------------------------------------------------------------- listed, never touched
 
@@ -215,7 +249,7 @@ class Sweep(unittest.TestCase):
         git("push", "-q", "origin", "main", cwd=other)
         newest = git("rev-parse", "HEAD", cwd=other)
         path = worktree.new("repo", "feat/thing")
-        self.assertEqual(path, self.folder / "repo" / "feat-thing")
+        self.assertEqual(path, self.folder / "repo" / "feat" / "thing")
         self.assertEqual(git("rev-parse", "HEAD", cwd=path), newest, "made from origin/main as fetched now")
         self.assertEqual(git("branch", "--show-current", cwd=path), "feat/thing")
         with self.assertRaises(worktree.Failed):

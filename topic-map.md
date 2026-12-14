@@ -19,7 +19,7 @@ Each topic with the one file that owns it, and the slice that owns the row while
 | Guard: live copy vs worktrees | `.github/pipeline/git_guard.py` | G43 (issue 43, after A2) |
 | Worktree lifecycle (where a worktree is made, when the sweep removes it) | `.github/pipeline/worktree.py` (the rules at the top) | issue 113 |
 | Triage contract (input, output, verdicts, Status seam) | `skills/triage/SKILL.md` | A3 |
-| Nightshift contract | `nightshift/SKILL.md` (planned) | A4 |
+| Nightshift contract | `skills/nightshift/nightshift.py` (the contract at the top) | A4 |
 | Run Log fields, helper contract | `tools/run-log/runlog.py` (contract at the top) | A5 |
 | route contract (input, output) | `skills/route/route.py` (the contract at the top) | B1a |
 | route capability profile (what a receiver may do, per provider) | `skills/route/route.py` (`PROFILE`) | B1a |

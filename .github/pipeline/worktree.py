@@ -5,7 +5,7 @@
     python worktree.py sweep                   list every worktree of the pipeline repos and what a sweep would do
     python worktree.py sweep --write           remove the finished ones, list the rest
 
-<worktrees> is the worktrees folder of the pipeline config. A slash in the branch becomes a dash in the folder.
+<worktrees> is the worktrees folder of the pipeline config. A slash in the branch makes a subfolder.
 
 The sweep removes a worktree, and force-deletes its local branch, only when all of these hold:
   - it lies under the configured worktrees folder and belongs to a pipeline repo
@@ -13,7 +13,7 @@ The sweep removes a worktree, and force-deletes its local branch, only when all 
   - the local tip is that pull request's head commit
   - it holds no change but __pycache__ (ignored files counted)
 Right before the removal it reads the tip and the files again. It removes with `git worktree remove` (no force),
-and deletes the branch only once that worked. A worktree the shell stands in, or a folder another process
+and deletes the branch only once that worked and only while it still points at the pull request's head. A worktree the shell stands in, or a folder another process
 holds, is reported and left.
 
 Everything else is listed and never touched: an open pull request, a closed unmerged one, no pull request
@@ -76,7 +76,8 @@ def trees(live: Path) -> list[Tree]:
 
 
 def changes(tree: Path) -> list[str]:
-    """Every path `git status` shows, ignored and untracked files included, except those in __pycache__."""
+    """Every path `git status` shows, ignored and untracked files included, except untracked or ignored ones in
+    __pycache__."""
     parts = run(["git", "status", "--porcelain", "-z", "--ignored", "--untracked-files=all"], cwd=tree).split("\0")
     left, i = [], 0
     while i < len(parts):
@@ -86,7 +87,7 @@ def changes(tree: Path) -> list[str]:
         if entry[0] in "RC":
             i += 1          # a rename or copy: its original path follows
         path = entry[3:]
-        if "__pycache__" not in Path(path).parts:
+        if entry[:2] not in ("??", "!!") or "__pycache__" not in Path(path).parts:     # a tracked file always counts
             left.append(path)
     return left
 
@@ -94,7 +95,9 @@ def changes(tree: Path) -> list[str]:
 def pulls(slug: str, branch: str) -> list[dict]:
     """The pull requests from this branch of this repo into main, any state. A fork's are left out."""
     owner = slug.split("/")[0]
-    got = api(f"repos/{slug}/pulls?state=all&base=main&head={owner}:{quote(branch, safe='/')}&per_page=100") or []
+    got = api(f"repos/{slug}/pulls?state=all&base=main&head={owner}:{quote(branch, safe='/')}&per_page=100")
+    if not isinstance(got, list):       # a 404: the repo cannot be seen, which says nothing about the branch
+        raise Failed(f"GitHub did not show the pull requests of {slug} (no access?)")
     return [p for p in got if p["head"]["ref"] == branch and p["base"]["ref"] == "main"
             and (p["head"].get("repo") or {}).get("full_name", "").lower() == slug.lower()]
 
@@ -168,9 +171,12 @@ def held(path: Path) -> bool:
 
 
 def remove(t: Tree, live: Path, pr: dict) -> str:
-    """Read the tip and the files again, then remove the worktree and, once that worked, its branch."""
+    """Read the tip and the files again, then remove the worktree and, once that worked, its branch, and the
+    branch only if it still points at the pull request's head."""
     if under(Path.cwd(), t.path):
         return "left: the shell stands in it"
+    if held(t.path):
+        return "left: another process holds the folder"
     try:
         tip = run(["git", "rev-parse", "HEAD"], cwd=t.path).strip()
         if tip != pr["head"]["sha"]:
@@ -179,8 +185,6 @@ def remove(t: Tree, live: Path, pr: dict) -> str:
             return "left: it changed since it was judged"
     except Failed as e:
         return f"left: it could not be read again ({e})"
-    if held(t.path):
-        return "left: another process holds the folder"
     try:
         for cache in sorted(t.path.rglob("__pycache__"), key=lambda p: len(p.parts), reverse=True):
             shutil.rmtree(cache)
@@ -188,7 +192,7 @@ def remove(t: Tree, live: Path, pr: dict) -> str:
     except (Failed, OSError) as e:
         return f"left: it could not be removed ({e})"
     try:
-        run(["git", "branch", "-D", t.branch], cwd=live)
+        run(["git", "update-ref", "-d", f"refs/heads/{t.branch}", pr["head"]["sha"]], cwd=live)
     except Failed as e:
         return f"removed, but the branch {t.branch} stays ({e})"
     return "removed"
@@ -229,7 +233,7 @@ def sweep(write: bool, only: list[str] | None = None) -> list[str]:
 def new(repo: str, branch: str) -> Path:
     r = repo_entry(repo)
     live = Path(r["path"])
-    tree = Path(config()["worktrees"]) / r["slug"].split("/")[1] / branch.replace("/", "-")
+    tree = Path(config()["worktrees"]) / r["slug"].split("/")[1] / branch
     if tree.exists():
         raise Failed(f"{tree.as_posix()} is already there; nothing was made")
     run(["git", "fetch", "origin", "main", "--quiet"], cwd=live)

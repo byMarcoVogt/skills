@@ -16,7 +16,7 @@ Which model fills which role, at which effort, and what happens when it is not a
 ## How to read it
 
 - **Use, Effort, If unavailable.** `route` reads them: a call with `--role review` takes Use and Effort from that row; a model or effort given on the call wins. When the call does not end `ok`, the caller takes the If unavailable cell; when that fails too, the item parks and the orchestrator escalates.
-- **Default row.** The orchestrating model picks a model and calls it by name at the row's effort: as a subagent when the task must write or run something, or through `route --model <pick> --effort medium` for a read (never `--role "(default)"`), and the pull request or log names the pick and why. A pick that recurs a third time (Rule of Three, see `PRINCIPLES.md`) becomes its own row.
+- **Default row.** The orchestrating model picks a model and calls it by name at the row's effort: as a subagent or a fresh session when the task must write or run something, or through `route send --model <pick> --effort medium --brief <file>` for a read (never `--role "(default)"`), and the pull request or log names the pick and why. A pick that recurs a third time (Rule of Three, see `PRINCIPLES.md`) becomes its own row.
 - **Verify is the umbrella, not a role.** Verification has two roles: `role: review` and `role: plan-review` read (static), `role: qa` runs (dynamic). When review and QA disagree, QA's run wins.
 
 ## Roles are jobs, not agents

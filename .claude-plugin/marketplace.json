@@ -1,0 +1,12 @@
+{
+  "name": "workbench",
+  "owner": { "name": "byMarcoVogt" },
+  "description": "The Workbench: agent skills, and mods for the Claude desktop app's Code tab.",
+  "plugins": [
+    {
+      "name": "workbench",
+      "source": "./",
+      "description": "The Workbench's skills, from skills/."
+    }
+  ]
+}

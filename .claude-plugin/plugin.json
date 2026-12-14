@@ -1,0 +1,6 @@
+{
+  "name": "workbench",
+  "description": "Agent skills and the pipeline that ships them: each skill lives in skills/<name>/SKILL.md.",
+  "author": { "name": "byMarcoVogt" },
+  "license": "MIT"
+}

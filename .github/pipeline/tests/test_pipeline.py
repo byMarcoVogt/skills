@@ -436,6 +436,14 @@ class SteeringFiles(unittest.TestCase):
         self.assertEqual(rules.role_changes(MAP, MAP.replace(row, copy + row)), ["review"])
         self.assertEqual(rules.role_changes(MAP, MAP.replace(row, row + copy)), [])
 
+    def test_a_table_above_the_map_or_a_bold_role_name_is_a_role_change(self):
+        # route reads only the first table and does not strip ** from a role name: both edits change who it finds
+        glossary = "| Term | Meaning |\n|---|---|\n| role | a job |\n\n"
+        self.assertEqual(rules.role_changes(MAP, MAP.replace("| Role |", glossary + "| Role |")),
+                         ["(default)", "qa", "review"])
+        self.assertEqual(rules.role_changes(MAP, MAP.replace("| review |", "| **review** |")), ["**review**", "review"])
+        self.assertEqual(rules.role_changes(MAP, MAP.replace("| review |", "| `review` |")), [])
+
     def test_a_broken_or_removed_table_changes_every_role(self):
         self.assertEqual(rules.role_changes(MAP, MAP.replace("If unavailable", "Fallback")), ["(default)", "qa", "review"])
         self.assertEqual(rules.role_changes(MAP, None), ["(default)", "qa", "review"])

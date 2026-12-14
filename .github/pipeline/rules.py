@@ -139,21 +139,25 @@ def steering_files(paths: list[str]) -> list[str]:
 
 
 def model_roles(text: str | None) -> dict[str, tuple[str, ...]]:
-    """{role: (Use, If unavailable)} from the model map's table, cells lower-cased with spaces collapsed. A map
-    with no such table reads as no roles, so a PR that breaks or drops the table changes every role."""
-    roles, cols = {}, None
+    """{role: (Use, If unavailable)} as route reads the model map: the first Markdown table in the file only, the
+    role name without backticks and spaces, its first row wins. Cells are lower-cased with spaces collapsed. A map
+    whose first table has no Role, Use and If unavailable columns reads as no roles, so a PR that breaks the table
+    or puts another table above it changes every role, as it does for route."""
+    roles, head = {}, None
     for line in (text or "").splitlines():
         if not line.strip().startswith("|"):
-            cols = None
+            if head:
+                break
             continue
-        cells = [" ".join(c.split()).lower() for c in re.split(r"(?<!\\)\|", line.strip().strip("|"))]
-        if cols is None:
-            if "role" in cells and all(c in cells for c in ROLE_CELLS):
-                cols = [cells.index("role")] + [cells.index(c) for c in ROLE_CELLS]
-            continue
-        if len(cells) > max(cols) and not set("".join(cells)) <= set("-: "):
-            # the first row of a role wins, as route reads it: a second row below it changes nothing
-            roles.setdefault(cells[cols[0]].strip("`* "), tuple(cells[i] for i in cols[1:]))
+        cells = [" ".join(c.split()).lower() for c in line.strip().strip("|").split("|")]
+        if head is None:
+            head = cells
+            if not ("role" in head and all(c in head for c in ROLE_CELLS)):
+                return {}
+        elif not all(re.fullmatch(r":?-+:?", c) for c in cells if c):
+            row = dict(zip(head, cells))
+            if row.get("role"):
+                roles.setdefault(row["role"].strip("` "), tuple(row.get(c, "") for c in ROLE_CELLS))
     return roles
 
 

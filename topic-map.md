@@ -18,7 +18,7 @@ Each topic with the one file that owns it, and the slice that owns the row while
 | Guard: live copy vs worktrees | `.github/pipeline/git_guard.py` | G43 (issue 43, after A2) |
 | Triage contract | `triage/SKILL.md` (planned) | A3 |
 | Nightshift contract | `nightshift/SKILL.md` (planned) | A4 |
-| Run Log fields, helper contract | Run Log helper file (planned) | A5 |
+| Run Log fields, helper contract | `tools/run-log/runlog.py` (contract at the top) | A5 |
 | Rule log, rule lifecycle | `retro` skill (planned) | A6 |
 | Snippet proposal | a plan in the owner's private repo (planned) | B5 |
 | Eval proposal | a plan in the owner's private repo (planned) | B4 |

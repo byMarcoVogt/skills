@@ -170,13 +170,13 @@ def merge(repo: str, number: int, wait: int = 180, live: str | None = None) -> N
 
     # the release workflow tags the new version; wait for it, then make it live here
     files = paged(f"repos/{repo}/pulls/{number}/files")
-    skills = sorted({d for d in (rules.top_dir(f["filename"]) for f in files) if d})
+    folders = sorted({d for d in (rules.skill_dir(f["filename"]) for f in files) if d})
     want = []
-    for skill in skills:
-        text = api(f"repos/{repo}/contents/{skill}/SKILL.md?ref=main", raw=True)
+    for folder in folders:
+        text = api(f"repos/{repo}/contents/{folder}/SKILL.md?ref=main", raw=True)
         version = rules.skill_version(text)
         if version:
-            want.append((skill, version))
+            want.append((rules.skill_name(folder), version))
     end = time.time() + wait
     while want:
         have = {(t["name"].rpartition("--v")[0], rules.parse_version(t["name"].rpartition("--v")[2]))

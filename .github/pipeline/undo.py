@@ -21,12 +21,13 @@ def cli() -> int:
     a = ap.parse_args()
 
     cfg = config()
-    repo = next((r for r in cfg["repos"] if (Path(r["path"]) / a.skill / "SKILL.md").exists()), None)
+    repo, folder = next(((r, d) for r in cfg["repos"] for d in rules.skill_folders(a.skill)
+                         if (Path(r["path"]) / d / "SKILL.md").exists()), (None, None))
     if not repo:
         raise Failed(f"No pipeline repo holds a skill named {a.skill}")
     live, slug = Path(repo["path"]), repo["slug"]
     run(["git", "fetch", "origin", "--tags", "--prune", "--quiet"], cwd=live)
-    current = rules.skill_version(run(["git", "show", f"origin/main:{a.skill}/SKILL.md"], cwd=live))
+    current = rules.skill_version(run(["git", "show", f"origin/main:{folder}/SKILL.md"], cwd=live))
     previous = rules.previous_release(run(["git", "tag", "--list", f"{a.skill}--v*"], cwd=live).split(), a.skill, current)
     if not previous:
         raise Failed(f"{a.skill} {rules.fmt(current)} has no earlier tag to go back to")
@@ -38,12 +39,18 @@ def cli() -> int:
 
     run(["git", "worktree", "add", str(tree), "-b", branch, "origin/main"], cwd=live)
     try:
-        run(["git", "rm", "-r", "-q", a.skill], cwd=tree)
-        run(["git", "checkout", tag, "--", a.skill], cwd=tree)
-        skill_md = tree / a.skill / "SKILL.md"
+        run(["git", "rm", "-r", "-q", folder], cwd=tree)
+        # the tag may hold the skill in the other layout: restore it there, then move it to where it lives now
+        then = next(d for d in rules.skill_folders(a.skill)
+                    if run(["git", "ls-tree", "--name-only", tag, f"{d}/SKILL.md"], cwd=tree).strip())
+        run(["git", "checkout", tag, "--", then], cwd=tree)
+        if then != folder:
+            (tree / folder).parent.mkdir(parents=True, exist_ok=True)
+            run(["git", "mv", then, folder], cwd=tree)
+        skill_md = tree / folder / "SKILL.md"
         skill_md.write_text(rules.set_skill_version(skill_md.read_text(encoding="utf-8"), new),
                             encoding="utf-8", newline="\n")
-        run(["git", "add", "-A", a.skill], cwd=tree)
+        run(["git", "add", "-A", folder], cwd=tree)
         run(["git", "commit", "-q", "-m", title], cwd=tree)
         run(["git", "push", "-q", "-u", "origin", branch], cwd=tree)
     finally:

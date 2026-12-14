@@ -4,6 +4,8 @@ How a change gets from a branch to main in this repo and in the private skills r
 
 `P` stands for this folder in the live clone of `byMarcoVogt/skills` (the private repo uses the same scripts).
 
+A skill lives in `skills/<name>/` (this repo) or in `<name>/` (the private repo's flat layout). The scripts read both and know a skill by its name: its tag, its link in the skills folder and the rule of one skill per pull request use the name, so a skill that moves between the layouts or the repos stays one skill.
+
 | Step | Command |
 |---|---|
 | Start | `git -C <live clone> worktree add <worktrees>/<repo>/<branch> -b <branch> origin/main` and work there. The live clone itself is read-only. The desktop app's session worktrees under `<live clone>/.claude/worktrees/` count as worktrees (`app_worktree` in `git_guard.py` says when). |

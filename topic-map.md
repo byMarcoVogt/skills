@@ -20,10 +20,12 @@ Each topic with the one file that owns it, and the slice that owns the row while
 | Triage contract (input, output, verdicts, Status seam) | `skills/triage/SKILL.md` | A3 |
 | Nightshift contract | `nightshift/SKILL.md` (planned) | A4 |
 | Run Log fields, helper contract | `tools/run-log/runlog.py` (contract at the top) | A5 |
-| route contract (input, output) and capability profile (what a receiver may do, per provider) | `route/route.py` (contract and `PROFILE` at the top), in the owner's private repo until it moves here (phase B1) | B1 |
+| route contract (input, output) | `skills/route/route.py` (the contract at the top) | B1a |
+| route capability profile (what a receiver may do, per provider) | `skills/route/route.py` (`PROFILE`) | B1a |
 | Rule log, rule lifecycle (Notiert, Einstieg, Eskalation, Abbau), Enforcement Ladder stages | `retro/SKILL.md`; the log's format and the lifecycle's starting values in `retro/scripts/rulelog.py` (contract at the top); the log itself in `rule-log/rule-log.jsonl` (planned: created by retro's first run); all in the owner's private repo | A6 |
 | Pipeline counts beside the cost (observability), its warning signs and their starting values | `cost-dashboard/scripts/pipeline.py` in the owner's private repo (contract at the top) | A6 |
 | Repo layout (`skills/<name>/` here, flat `<name>/` in the private repo), and how the pipeline reads both | `.github/pipeline/rules.py` (`skill_dir`), described in `.github/pipeline/README.md` | B1 |
-| Plugin manifest and marketplace (what installs from the Workbench) | `.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json` | B1 |
+| Plugin manifest and marketplace (what installs from the Workbench, the skills and the mods) | `.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json` (lists the skills plugin and each mod) | B1 |
+| A mod's own manifest | `mods/<mod>/.claude-plugin/plugin.json` | B1 |
 | Snippet proposal | a plan in the owner's private repo (planned) | B5 |
 | Eval proposal | a plan in the owner's private repo (planned) | B4 |

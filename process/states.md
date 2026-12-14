@@ -1,8 +1,8 @@
 # States
 
-Every work item, issue or plan, has exactly one state: its Status in one GitHub Project over both repos (`byMarcoVogt/skills` and `byMarcoVogt/skills-private`). The skills are only the moves between states. Small work, Large work and a night of many items are not three pipelines but three paths through the same row. Nothing reacts on its own: each skill asks the Project for what lies in its state.
+The board's Workflow als State Machine and its Source of Truth, one GitHub Project. Every work item, issue or plan, has exactly one state: its Status in one GitHub Project over both repos (`byMarcoVogt/skills` and `byMarcoVogt/skills-private`). The skills are only the moves between states. Small work, Large work and a night of many items are not three pipelines but three paths through the same row. Nothing reacts on its own: each skill asks the Project for what lies in its state.
 
-This file is the one home of the states. The Project is the one list: no second editable list, label or file beside it says what state an item is in.
+This file is the one home of the states. The Project is the one list, the Single Source of Truth: no second editable list, label or file beside it says what state an item is in.
 
 ## Status
 
@@ -20,8 +20,8 @@ Paths through the row:
 | Path | Status in order | Who moves it |
 |---|---|---|
 | Small work | Backlog, Ready, In Progress, In Review, Done | Triage, nightshift, `ship-it` |
-| Large work or a one-way door | Backlog, Draft, Ready, In Progress, In Review, Done | Triage, `plan-it`, Marco's approval, nightshift, `ship-it` |
-| Direct ship-it | Backlog or Ready, then In Progress, In Review, Done | Marco starts `ship-it`; Triage runs inside it |
+| Large work or a one-way door | Backlog, Draft, Ready, In Progress, In Review, Done | Triage, Marco's approval, nightshift, `ship-it`; `plan-it` writes the plan while the item is in Draft and moves nothing |
+| Direct Ship It | Backlog or Ready, then In Progress, In Review, Done | Marco starts `ship-it`; Triage runs inside it. Only Small two-way work takes this path: Large work or a one-way door goes to Draft first, whoever started it |
 | A night | not its own path: nightshift takes everything in Ready | nightshift starts `ship-it` per item |
 
 ## Closed without a build
@@ -33,7 +33,7 @@ Not planned and Cannot Reproduce are not Status values. They are closed issues:
 | Not planned (an edge case, out of scope, a duplicate) | closed with reason "not planned"; a duplicate names its leading issue |
 | Cannot Reproduce (a bug Triage could not reproduce) | closed with reason "not planned" and the label `cannot-reproduce` |
 
-A closed issue stays findable. A repeat report reopens it instead of starting a new one.
+A closed issue stays findable. A repeat report of a Cannot Reproduce bug reopens it. A repeat of a duplicate is pointed to the leading issue and closed the same way.
 
 ## Type
 
@@ -43,7 +43,7 @@ A closed issue stays findable. A repeat report reopens it instead of starting a 
 | Plan | The tracking issue of a plan. |
 | Issue | Everything else: a fix, a change, an idea. |
 
-A plan is a Markdown file in `plans/` plus one tracking issue of Type Plan. The plan's frontmatter holds its header (`header.md`); the tracking issue links to the plan file and carries the Status.
+A plan is a Markdown file in `plans/` plus one tracking issue of Type Plan. The plan's frontmatter holds its header (`header.md`); the tracking issue links to the plan file and carries the Status. When the work started as an issue that went to Draft, that issue becomes the tracking issue (Type Plan): there is never a second item for the same plan.
 
 ## The Project
 

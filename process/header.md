@@ -1,6 +1,6 @@
 # Shared header
 
-The one header every work item carries: plan, issue and ticket. Only the header is shared; what follows it stays free per type. A small issue needs two sentences.
+The board's Gemeinsamer Header: the one header every work item carries: plan, issue and ticket. Only the header is shared; what follows it stays free per type. A small issue needs two sentences.
 
 This file is the header's one home. The issue templates and `plan-it`'s plan frontmatter follow it field by field and name it; they do not define a field of their own.
 
@@ -26,7 +26,7 @@ A plan file in `plans/` starts with the header as YAML frontmatter, keys in the 
 intent: "One sentence: what should be achieved."
 acceptance_criteria:
   - "A check and the result expected."
-size: Large
+size: Small
 dependencies: none
 ---
 ```
@@ -56,6 +56,8 @@ none
 ```
 
 This is what the issue form in `.github/ISSUE_TEMPLATE/work-item.yml` renders, so an issue filed from the form and one filed with `gh issue create --body-file` read the same. The form has exactly these four fields. Logs and other context go below the four sections in a body file, or into a comment after the form.
+
+GitHub enforces a form's required fields only in public repositories. In a private repository a field can arrive empty, rendered as `_No response_`: that counts as missing, never as `none`, and Triage sorts the item only once all four are filled.
 
 ## Not in the header
 

@@ -1,7 +1,7 @@
 # The shared header of process/header.md in byMarcoVogt/skills, as an issue form.
 # That file is the home of the fields: change them there first, then here and in the other repo's copy.
 name: Work item
-description: A fix, a change or an idea, with the shared header.
+description: A fix, a change or an idea, with the shared header of process/header.md in byMarcoVogt/skills.
 body:
   - type: textarea
     id: intent
@@ -22,7 +22,7 @@ body:
     id: size
     attributes:
       label: Size
-      description: "Small when Intent and Acceptance Criteria fit in two sentences, else Large."
+      description: "Small when Intent and Acceptance Criteria fit in two sentences, else Large. Marco can overrule."
       options:
         - Small
         - Large

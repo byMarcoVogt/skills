@@ -3,7 +3,7 @@
 Public Agent Skills for Claude Code and Codex, and the pipeline that ships them. Facts about this repo only; how the work runs lives in the files below, each the one home of its topic.
 
 - `PRINCIPLES.md`: the principles every skill, rule and plan follows.
-- `model-map.md`: which model fills which role. Skills name a role (`role: review`), never a model or an effort, save the one exception the map names (a model as the thing measured or priced).
+- `model-map.md`: which model fills which role. Skills name a role (`role: review`), never a model or an effort; the map names the one exception.
 - `topic-map.md`: each topic with the one file that owns it. Before adding a rule or a definition, look it up there.
 
 ## Repo facts

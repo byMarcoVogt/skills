@@ -23,7 +23,7 @@ Read this before your first push. It lists the commands, then every check that c
 - Title without `fix: `, `feat: ` or `feat!: `. Do: `gh pr edit N --title "..."`.
 - More than one skill folder in one pull request. Do: split it, one pull request per skill.
 - The version does not fit the title. Do: run `bump.py` again with the title as it is now, and commit.
-- No review entry for the current content, when one is needed. It is needed unless the body declares `Size: Small` and `Door: two-way` and nothing in the pull request lies under `.github/`: a path there is one-way whatever the body says. Evidence counts for the pull request's files as they are: a change to any of them voids both the review and the QA entry, a merge of `main` that leaves them alone does not. Do: the review if there was none yet. After a fix, a short review of the changed lines. Never change the declaration to get past this.
+- No review entry for the current content, when one is needed. It is needed unless the body declares `Size: Small` and `Door: two-way` and nothing in the pull request lies under `.github/` or changes who fills a role in `model-map.md` (a role's Use or If unavailable cell, a role added or removed, or the table broken): both are one-way whatever the body says. Evidence counts for the pull request's files as they are: a change to any of them voids both the review and the QA entry, a merge of `main` that leaves them alone does not. Do: the review if there was none yet. After a fix, a short review of the changed lines. Never change the declaration to get past this.
 - No QA entry for the current content. Do: `role: qa` on it, or the builder posts the reason QA was left out.
 - A QA fail. It stands until the content is new. Do: fix, then `role: qa` on the new content.
 
@@ -61,9 +61,9 @@ This page describes the pipeline as it should be. Until these changes are in, to
 - No pipeline tests run on GitHub. Run `python -m unittest discover -s .github/pipeline/tests` yourself for a change under `.github/pipeline`.
 - `undo.py` goes back one skill version only. In a repo without skills, revert the merge.
 - The guard also acts in worktrees of other projects under the same folder.
-- The gate asks for evidence only when a skill folder or `.github/` changes. Other changes pass without it.
+- The gate asks for evidence only when a skill folder, `.github/` or a steering file changes (`model-map.md`, `AGENTS.md`, `PRINCIPLES.md`, `topic-map.md` at the repo's root, `process/`), in any repo the gate judges. Other changes pass without it.
 - The gate reads Size and Door from the pull request's body, not yet from the item's Project fields.
-- The gate does not start on its own when a pull request opens or its body changes (issue 65 in `byMarcoVogt/skills`): its statuses appear after the next comment, for example an evidence entry. After you change the body, post a comment, and read `gate.py pr` before `merge.py`: an older green status may still stand.
+- The gate does not start on its own when a pull request opens or its body changes (issue 65 in `byMarcoVogt/skills`: GitHub's default Actions policy for public repositories blocks `pull_request_target` until the owner sets a repository policy): its statuses appear after the next comment, for example an evidence entry. After you change the body, post a comment, and read `gate.py pr` before `merge.py`: an older green status may still stand.
 - In a live copy the guard stops the Edit tool and most git commands. `git pull`, `git tag`, `git config` and writes from the shell still pass. Do not use that.
 - The scan for keys on push runs only where gitleaks is installed, and only in the two skill repos.
 - A revert of a merge in a skill repo fails the version check until `bump.py` has run on it.

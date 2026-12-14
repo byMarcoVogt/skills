@@ -2,7 +2,7 @@
 name: triage
 description: "Use when open issues should be sorted: each one to Ready or Draft, kept in Backlog with what is missing, or closed as a duplicate, not planned or cannot reproduce. A bug is reproduced first and its reproduction kept as a failing test. Dry run unless asked to write. Called by ship-it for its own item and by nightshift for a whole repo, or started as 'triage', 'sort the backlog', /triage."
 metadata:
-  version: "0.1.0"
+  version: "0.2.0"
 ---
 
 # Triage

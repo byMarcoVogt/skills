@@ -1,12 +1,19 @@
 {
   "name": "workbench",
-  "owner": { "name": "byMarcoVogt" },
+  "owner": {
+    "name": "byMarcoVogt"
+  },
   "description": "The Workbench: agent skills, and mods for the Claude desktop app's Code tab.",
   "plugins": [
     {
       "name": "workbench",
       "source": "./",
       "description": "The Workbench's skills, from skills/."
+    },
+    {
+      "name": "token-report",
+      "source": "./mods/token-report",
+      "description": "Context, cache and cost at a glance above the prompt, and a Settings pane for the cache and the context while you are away."
     }
   ]
 }

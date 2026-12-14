@@ -23,6 +23,7 @@ Each topic with the one file that owns it, and the slice that owns the row while
 | Rule log, rule lifecycle (Notiert, Einstieg, Eskalation, Abbau), Enforcement Ladder stages | `retro/SKILL.md`; the log's format and the lifecycle's starting values in `retro/scripts/rulelog.py` (contract at the top); the log itself in `rule-log/rule-log.jsonl` (planned: created by retro's first run); all in the owner's private repo | A6 |
 | Pipeline counts beside the cost (observability), its warning signs and their starting values | `cost-dashboard/scripts/pipeline.py` in the owner's private repo (contract at the top) | A6 |
 | Repo layout (`skills/<name>/` here, flat `<name>/` in the private repo), and how the pipeline reads both | `.github/pipeline/rules.py` (`skill_dir`), described in `.github/pipeline/README.md` | B1 |
-| Plugin manifest and marketplace (what installs from the Workbench) | `.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json` | B1 |
+| Plugin manifest and marketplace (what installs from the Workbench, the mods included) | `.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json` | B1 |
+| A mod's own manifest and version | `mods/<mod>/.claude-plugin/plugin.json` | B1 |
 | Snippet proposal | a plan in the owner's private repo (planned) | B5 |
 | Eval proposal | a plan in the owner's private repo (planned) | B4 |

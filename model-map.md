@@ -9,14 +9,14 @@ Which model fills which role, at which effort, and what happens when it is not a
 | build-small | Builds a Small, two-way item from its issue to a merged pull request | Take on Large or one-way work, or check its own work | sonnet-5.5 | medium | opus-5.5 medium |
 | plan-review | Static verification of a plan before the build: reads it against its criteria, returns findings with the case where each bites | Review a diff, run anything, or rewrite the plan | gpt-6.2-sol | medium | opus-5.5 medium, not the builder |
 | review | Static verification of a pull request: reads the diff and the pass criteria, returns findings with the case where each bites | Run the artifact, review a plan, or patch the code | gpt-6.2-sol | medium | opus-5.5 medium, not the builder |
-| qa | Dynamic verification as a fresh Claude subagent (not through `route`, whose Claude calls only read) that knows nothing of the build: runs the final state, checks each pass criterion with its own cases and evidence | Read the diff as its main source, or fix what it finds | opus-5.5 | medium | sonnet-5.5 medium |
+| qa | Dynamic verification as a fresh Claude agent with tools to run the artifact (a subagent or a fresh session; not a `route` call, whose Claude calls only read) that knows nothing of the build: runs the final state, checks each pass criterion with its own cases and evidence | Read the diff as its main source, or fix what it finds | opus-5.5 | medium | sonnet-5.5 medium |
 | bulk-read | Reads, searches and summarises many files or pages, and returns findings with their paths | Decide, judge quality, or edit | sonnet-5.5 | medium | opus-5.5 medium |
 | (default) | Any task outside the rows above | Stay the default for a pick that recurs: the third time it becomes its own row | orchestrator picks among the rows above | medium | park, tell Marco |
 
 ## How to read it
 
 - **Use, Effort, If unavailable.** `route` reads them: a call with `--role review` takes Use and Effort from that row; a model or effort given on the call wins. When the call does not end `ok`, the caller takes the If unavailable cell; when that fails too, the item parks and the orchestrator escalates.
-- **Default row.** The orchestrating model picks, calls the pick by name (`--model`, never `--role "(default)"`), and the pull request or log names the pick and why. A pick that recurs a third time (Rule of Three, see `PRINCIPLES.md`) becomes its own row.
+- **Default row.** The orchestrating model picks, calls the pick by name with the row's effort (`--model <pick> --effort medium`, never `--role "(default)"`), and the pull request or log names the pick and why. A pick that recurs a third time (Rule of Three, see `PRINCIPLES.md`) becomes its own row.
 - **Verify is the umbrella, not a role.** Verification has two roles: `role: review` and `role: plan-review` read (static), `role: qa` runs (dynamic). When review and QA disagree, QA's run wins.
 
 ## Roles are jobs, not agents
@@ -24,7 +24,7 @@ Which model fills which role, at which effort, and what happens when it is not a
 - One agent may hold several roles at once; the effort table in `ship-it` decides which roles combine for which work. The map never forces one model call per role.
 - An agent holding several roles runs on the row of the most demanding among them: a role that runs the artifact (`qa`) or builds beats one that only reads, and `build-large` beats `build-small`.
 - The builder never holds a checking role (`plan-review`, `review`, `qa`) on its own work.
-- A one-way change gets its review from the other model family when that family is available. When it is not, the row's backup runs, and the pull request names model and effort and says the other family was unavailable (the owner's rule of 14.12.2026; parking instead is his call to make).
+- A one-way change gets its review from the other model family when that family is available. When it is not, the row's backup runs, and the pull request names model and effort and says the other family was unavailable (the owner's rule of 14.12.2026).
 
 ## The fixed form
 

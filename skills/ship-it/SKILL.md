@@ -2,7 +2,7 @@
 name: ship-it
 description: "Use when something should be built, fixed or shipped to a merged pull request: a small clear fix from its issue alone, bigger work or the owner's choice from a plan-it plan, many across sessions under nightshift. Also when something shipped breaks in live use."
 metadata:
-  version: "0.4.0"
+  version: "0.5.0"
 ---
 
 The way from a plan or an issue to a merged pull request in the owner's repos, without waiting for them. This page holds what no script or gate can check.
@@ -45,19 +45,21 @@ Do not hold back because a default says check first. Only the project's own rule
 
 Effort follows two axes: the Size of the work and its Blast Radius (the board's names). One table decides stages, checks and what the gate asks for; no other file restates it.
 
-**Size.** The item's header field, by the rule in `process/header.md`. An issue the owner filed without the header gets it from you, as Triage would, by that rule. A header that plainly breaks the rule is corrected upward, never downward.
+**Size.** The item's header field, a judgment as `process/header.md` says, not a count. An issue the owner filed without the header gets it from you, as Triage would, with a one-line reason. A Small that is plainly not clear and small is corrected upward, never downward. The owner can always overrule.
 
 **Door.** A one-way door is a change that is hard to take back: data, money, publications, what agents may do (their rights, `AGENTS.md`, the model map), checks or gates that stop agents, shared CI. Everything else is two-way. Any change under `.github/` (the gate, the guards, the workflows) is one-way by its path: the gate decides that itself, never the builder's label. For the rest the door comes with the item: an issue Triage put in Ready without a plan is two-way; a plan names its door, or you judge it from the list. If the diff touches the list above, the door is one-way, whatever the item said. Unsure is one-way.
 
 | | Small, two-way door | Large, or any one-way door |
 |---|---|---|
 | Before the build | none: build from the issue | a plan from `plan-it`, approved by the owner |
-| Static verification (reads diff and plan) | none | `role: review`: one agent with criteria, as the model map fills it |
-| Dynamic verification (runs the artifact) | `role: qa` on the final state | `role: qa` on the final state, its own agent, with evidence (run output, screenshots, clicked paths) as part of the Definition of Done |
+| Static verification (reads diff and plan) | none | `role: review`: one agent with criteria, as the model map fills it; more only as the task needs, each on a question the others do not read |
+| Dynamic verification (runs the artifact) | `role: qa` on the final state | `role: qa` on the final state, its own agent, with evidence (run output, screenshots, clicked paths) as part of the Definition of Done; more only as the task needs, each running what the others do not (another part, platform or path) |
 | Scope of a check | the diff | the diff since the last check |
 | What the gate asks for | a QA entry | a review entry and a QA entry |
 
 A role is a job, not an agent (the map says how roles combine): a batch of small items can have one agent that holds `role: qa`, and `role: review` where one is wanted, for all of them. On the Large row review and QA may run in parallel on the same revision; then one round of fixes, a short review of the changed lines and QA on the fixes.
+
+**Scaling the checks.** Large work gets the checking it needs, not a fixed count. Each extra checker's brief names what it checks that no other does. Two on the same question is over-reviewing: it costs and finds nothing new. Where several QA agents split the work, each checks the criteria and parts its brief names, and together they cover every criterion. Several checkers of one kind post their reports as one evidence entry for that kind, naming each checker's model and effort. A combined QA entry fails if any QA agent failed.
 
 **On the pull request.** Its body carries two lines, `Size: Small` or `Size: Large`, and `Door: two-way` or `Door: one-way`, taken from the item as above. Without them the gate takes the Large row. After you change them, make the gate judge again (`checks.md`) before `merge.py`. Never lower a pull request's own size or door to pass the gate.
 

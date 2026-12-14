@@ -59,7 +59,7 @@ Effort follows two axes: the Size of the work and its Blast Radius (the board's 
 
 A role is a job, not an agent (the map says how roles combine): a batch of small items can have one agent that holds `role: qa`, and `role: review` where one is wanted, for all of them. On the Large row review and QA may run in parallel on the same revision; then one round of fixes, a short review of the changed lines and QA on the fixes.
 
-**Scaling the checks.** Large work gets the checking it needs, not a fixed count. Each extra checker's brief names what it checks that no other does. Two on the same question is over-reviewing: it costs and finds nothing new. Several checkers of one kind post their reports as one evidence entry for that kind.
+**Scaling the checks.** Large work gets the checking it needs, not a fixed count. Each extra checker's brief names what it checks that no other does. Two on the same question is over-reviewing: it costs and finds nothing new. Where several QA agents split the work, each checks the criteria and parts its brief names, and together they cover every criterion. Several checkers of one kind post their reports as one evidence entry for that kind: it fails if any of them failed, and it names each checker's model and effort.
 
 **On the pull request.** Its body carries two lines, `Size: Small` or `Size: Large`, and `Door: two-way` or `Door: one-way`, taken from the item as above. Without them the gate takes the Large row. After you change them, make the gate judge again (`checks.md`) before `merge.py`. Never lower a pull request's own size or door to pass the gate.
 

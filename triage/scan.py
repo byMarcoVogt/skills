@@ -19,7 +19,9 @@ FIELDS = [("Intent", "intent"), ("Acceptance Criteria", "acceptance_criteria"),
           ("Size", "size"), ("Dependencies", "dependencies")]
 EMPTY = {"", "_no response_"}
 AGENT_LINE = "Filed by an agent."
-MARKER = re.compile(r"<!--\s*triage:\s*verdict=(?P<verdict>[\w-]+)\s+sha=(?P<sha>[0-9a-f]+)\s*-->")
+MARKER = re.compile(r"<!--\s*triage:\s*verdict=(?P<verdict>[\w-]+)\s+sha=(?P<sha>[0-9a-f]+)"
+                    r"(?:\s+reason=(?P<reason>.*?))?\s*-->")
+ONE_PARAGRAPH = {"size", "dependencies"}  # free context may follow them below a blank line
 
 
 def body_sha(body: str) -> str:
@@ -44,6 +46,8 @@ def header(body: str) -> dict:
     out = {}
     for label, key in FIELDS:
         value = sections.get(label.lower())
+        if value is not None and key in ONE_PARAGRAPH:
+            value = value.split("\n\n")[0].strip()
         out[key] = None if value is None or value.strip().lower() in EMPTY else value
     if out["size"] is not None and out["size"].strip() not in ("Small", "Large"):
         out["size"] = None
@@ -56,7 +60,8 @@ def last_verdict(comments: list) -> tuple[dict | None, int]:
     for c in comments or []:
         m = MARKER.search(c.get("body") or "")
         if m:
-            verdict, after = {"verdict": m.group("verdict"), "sha": m.group("sha")}, 0
+            verdict, after = {"verdict": m.group("verdict"), "sha": m.group("sha"),
+                              "reason": (m.group("reason") or "").strip() or None}, 0
         else:
             after += 1
     return verdict, after

@@ -19,7 +19,8 @@ Triage owner/name, dry run
 ```
 
 - `<verdict>` is one of `Ready`, `Draft`, `Backlog`, `duplicate`, `not-planned`, `cannot-reproduce`, `completed`.
-- `<reason>` is one of: `small-two-way`, `large`, `one-way`, `owner-choice`, `missing: <keys>`, `cannot-attempt: <what is missing>`, `reproduced: <test id>`, `not-reproduced`, `of #<L>`, `out-of-scope`, `edge-case`, `done-by <commit or pull request>`, `kept` (an earlier verdict that still holds).
+- `<reason>` is one of: `small-two-way`, `large`, `one-way`, `owner-choice`, `missing: <keys>` (keys of the header in its order, joined by `, `), `cannot-attempt: <kind>` (`tool`, `login`, `data` or `machine`), `reproduced: <test id>`, `not-reproduced`, `of #<L>`, `out-of-scope`, `edge-case`, `done-by <commit or pull request>`.
+- An issue whose earlier verdict still holds prints that verdict and reason with ` (kept)` after it.
 - Write mode adds below the table one line per change made, and does it: the label, the comment, the close.
 
 Two runs over the same unchanged issues print the same table (Idempotence). Callers name this skill and pass the In; they never restate its steps.
@@ -36,14 +37,14 @@ The states, their moves and the closed cases are in `process/states.md`, the hea
 2. The plans in `plans/` and their tracking issues, so an issue a plan already covers is found.
 3. The repo's `AGENTS.md`, for its Overrides and what only the owner decides there.
 
-**Incremental Triage.** An issue whose verdict is there and `changed` is false keeps it: `kept`, no new reading. Only new and changed issues are judged in full. Closed issues with a verdict stay in the reading as the index, so a repeat is noticed. When there are more new issues than one context reads well, `role: bulk-read` agents read them in groups and return per issue what they checked and what they guess, apart. The verdicts stay yours.
+**Incremental Triage.** An issue whose verdict is there and `changed` is false keeps it, read from the marker: ` (kept)`, no new reading. Only new and changed issues are judged in full. Closed issues with a verdict stay in the reading as the index, so a repeat is noticed. When there are more new issues than one context reads well, `role: bulk-read` agents read them in groups and return per issue what they checked and what they guess, apart. The verdicts stay yours.
 
 ## Sort
 
 Go in this order; the first that fits decides.
 
 1. **Already done.** A merged change fixed it: `completed`, `done-by` that change. Check the change, do not trust the issue's word.
-2. **Duplicate or repeat.** Same cause as another issue, open or closed, not only the same words. The leading issue is the oldest open one of the group. The others are `duplicate`, `of #<L>`, and close as not planned, and what they add goes to the lead as one comment. A repeat of a closed `cannot-reproduce` or `not-planned` issue reopens the old one as lead, and it is judged again with the new report.
+2. **Duplicate or repeat.** Same cause as another issue, open or closed, not only the same words. The leading issue is the oldest open one of the group. The others are `duplicate`, `of #<L>`, and close as not planned, and what they add goes to the lead as one comment that carries the lead's own marker again (its verdict, reason and body hash), so the lead stays unchanged. A repeat of a closed `cannot-reproduce` or `not-planned` issue reopens the old one as lead, and it is judged again with the new report.
 3. **Not planned.** Out of scope for the repo, or an edge case with no realistic case as `ship-it` judges findings. Only for issues an agent filed: an issue the owner filed or named stays a yes, and Triage only gives it its state (`ship-it` says how to tell who filed it).
 4. **Header.** Any of the four fields missing: `Backlog`, `missing:` with their keys. A bug may lack Acceptance Criteria: its reproduction fills them, so it goes on to step 5. Write mode comments what is missing, with a proposed value for each, and leaves the fields to whoever filed it.
 5. **Bug.** Behaviour the code or text already promises fails (a wish for new behaviour is not a bug): reproduce it before any other verdict (below).
@@ -55,7 +56,7 @@ Go in this order; the first that fits decides.
 The reproduction is the fix's Definition of Done (Test Oracle, Oracle First): no bug goes to Ready without one.
 
 1. In a scratch worktree at the default branch's newest commit, follow the steps of the report as written, or on the commit, tag or branch the report names. Run, do not only read.
-2. **Cannot attempt** (Environment Constraint): a tool, login, data or machine is missing. That is not a failed reproduction: `Backlog`, `cannot-attempt:` with what is missing, and in write mode the comment says what would make it runnable.
+2. **Cannot attempt** (Environment Constraint): a tool, login, data or machine is missing. That is not a failed reproduction: `Backlog`, `cannot-attempt:` with its kind, and in write mode the comment names what is missing and what would make it runnable.
 3. **Not reproduced:** the steps run and the fault does not show. `cannot-reproduce`, `not-reproduced`. Write mode closes it with reason "not planned", adds the label `cannot-reproduce`, and comments the commands run and their output.
 4. **Reproduced:** write the smallest test in the repo's own test framework, in the folder that holds the tests of the faulty code: a file `test_repro_<N>` with one test `test_repro_<N>`, in the framework's naming, so a second run names the same test. It fails on the bug. Mark it as an expected failure so the suite stays green until the fix: `@unittest.expectedFailure`, `@pytest.mark.xfail(strict=True)`, or the framework's mark that turns red once the test passes. A comment at the marker names the issue and says the fix removes the marker. Check both ways: the suite is green with the marker, and red without it (Mutation).
    Where the fault is in instructions, not code, a fresh agent that follows them is the run, and the reproduction is kept as a case in the skill's `cases/`, not as a test.
@@ -74,7 +75,7 @@ Only in write mode, and only these: the Status labels above, the label `cannot-r
 Every comment starts with the hidden marker that the next run reads, with the body hash `scan.py` printed after any edit of the body:
 
 ```
-<!-- triage: verdict=<verdict> sha=<body_sha> -->
+<!-- triage: verdict=<verdict> sha=<body_sha> reason=<reason> -->
 ```
 
 Then the verdict and its reason in one or two plain sentences, with the evidence for a close. Text on GitHub follows `ship-it`'s rules. An unattended run never waits for the owner: what it cannot decide stays in Backlog with its reason, and the run goes on (Park and Continue).

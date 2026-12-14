@@ -52,6 +52,11 @@ class Header(unittest.TestCase):
         self.assertTrue(scan.describe(issue(FULL + "\nFiled by an agent.\n"))["filed_by_agent"])
         self.assertFalse(scan.describe(issue(FULL))["filed_by_agent"])
 
+    def test_context_below_the_last_field_is_not_its_value(self):
+        body = FULL.replace("none", "_No response_") + "\nLogs and context.\n"
+        self.assertEqual(scan.describe(issue(body))["missing"], ["dependencies"])
+        self.assertEqual(scan.describe(issue(FULL + "\nLogs.\n"))["header"]["dependencies"], "none")
+
 
 class Verdict(unittest.TestCase):
     def marker(self, body, verdict="Ready"):
@@ -72,6 +77,11 @@ class Verdict(unittest.TestCase):
 
     def test_comment_after_the_verdict_is_changed(self):
         self.assertTrue(scan.describe(issue(FULL, [self.marker(FULL), "It happens on Linux too."]))["changed"])
+
+    def test_reason_is_read_from_the_marker(self):
+        body = FULL
+        c = f"<!-- triage: verdict=Backlog sha={scan.body_sha(body)} reason=missing: size, dependencies -->"
+        self.assertEqual(scan.describe(issue(body, [c]))["verdict"]["reason"], "missing: size, dependencies")
 
     def test_newest_marker_wins(self):
         d = scan.describe(issue(FULL, ["old", self.marker(FULL, "Backlog"), self.marker(FULL, "Draft")]))

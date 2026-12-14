@@ -6,7 +6,7 @@ Not a step in the process, but rules that hold everywhere. Written down once, he
 
 **Skills have to change faster than models.** Every skill is a hypothesis that the model cannot do this on its own yet. Instructions written for earlier models become dead weight, or even gate what newer models could do.
 
-**A skill earns its place only if work goes worse without it.** Real use is the primary evidence. A trial runs one ablation or variant of a skill through a window of real work, then keeps it, rebuilds only what went missing, or retires the skill. The trial is written down before it starts: what should go worse or better, and over how many sessions. Afterwards those sessions are compared with recent ones on how often a person had to step in (correct or re-explain). Switching back during the trial settles it.
+**A skill earns its place only if work goes worse without it.** Real use is the primary evidence. A trial runs one ablation or variant of a skill through a window of real work, then keeps it, rebuilds what went missing or added value, or retires the skill. The trial is written down before it starts: what should go worse or better, and over how many sessions. Afterwards those sessions are compared with recent ones on how often a person had to step in (correct or re-explain). Switching back during the trial settles it.
 
 **A skill is valuable real estate.** Each word has to carry meaning and invoke the right behaviour. Each `SKILL.md` records its size in bytes at its last major release in `metadata.benchmark`; lines do not count, so formatting for readers stays free.
 
@@ -19,7 +19,7 @@ Not a step in the process, but rules that hold everywhere. Written down once, he
 
 ## Process
 
-**Effort Scaling.** Effort follows the size of the work and its blast radius: stages before the build, the number of reviewers. Which model does a job follows the kind of job, in `model-map.md`, not the size.
+**Effort Scaling.** Effort follows the size of the work and its blast radius: stages before the build, the number of reviewers. Which model fills a role is decided only in `model-map.md`.
 
 **Ex-ante Criteria.** Criteria are fixed before the result exists. Where: the Definition of Done, audits, reviews against pass criteria. Changing them afterwards takes an amendment with a reason.
 
@@ -31,8 +31,23 @@ Not a step in the process, but rules that hold everywhere. Written down once, he
 
 ## Text and terms
 
-**Canonical Terms.** Use the usual technical term, in prose and in code. When a person uses an unusual term, the agent names the established one once and keeps to it. Before any new schema, the agent proposes the names. Where: `AGENTS.md`, names in a schema, field names in a log.
+**Canonical Terms.** Use the usual technical term, in prose and in code. When a person uses an unusual term, the agent names the established one once and keeps to it. Before any new schema, the agent proposes the names. Where: prose, names in a schema, field names in a log. A term several files use is defined in one of them and gets a row in `topic-map.md`.
 
 **Source and View.** A file is written for whoever works with it; for a person, a view is generated from it. Where: skills read through `explain-it-to-me`, the pull request summary, the run report.
 
-**One Home.** Every topic lives in exactly one file; everywhere else points to it. `topic-map.md` lists each topic with its owning file. A rule goes to the highest layer that can enforce it (code before prose), never into two.
+## Layers
+
+**Convention over Configuration.** One default holds everywhere; a repo deviates only by an Override. So the effort does not grow with the number of repos. Each rule goes to the highest layer that can enforce it (code before prose) and lives in one layer only.
+
+| Layer | What lives there | Scope and loading |
+|---|---|---|
+| Global `AGENTS.md` (`~/.claude/AGENTS.md`) | A few lines on how the owner works, and the import of the model map | Every session, every project; the global `CLAUDE.md` only imports it |
+| Skills | One version per skill | Loaded when needed |
+| Project `AGENTS.md` | Facts about the repo: layout, commands, peculiarities | Only in that repo; its `CLAUDE.md` only imports it (`@AGENTS.md`) |
+| Project Overrides | A fixed section `## Overrides` in the project's `AGENTS.md`, one line per deviation, each with its reason. Example: no auto-merge in this repo | Skills read it first; without a line the default holds. Added only after a concrete incident, never in advance |
+| Memory (still a proposal) | Only what was learned, as `retro` proposes it | Always loaded, so kept lean |
+| Checks and hooks | Rules a script can enforce | In the project repo, never global |
+
+## One home
+
+**One Home.** Every topic lives in exactly one file; everywhere else points to it. `topic-map.md` lists each topic with its owning file. Which layer a rule belongs to: Layers above.

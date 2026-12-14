@@ -21,10 +21,10 @@ Which model fills which role, at which effort, and what happens when it is not a
 
 ## Roles are jobs, not agents
 
-- One agent may hold several roles at once. Effort scaling decides when: for Small work, or a batch of small items, one agent may do review and QA together; for Large or one-way work they are separate agents, the review in the other model family.
-- An agent holding several roles runs on the row of the most demanding role among them.
-- Two separations always hold: the builder never holds a checking role (`plan-review`, `review`, `qa`) on its own work, and a one-way change keeps its review in the other model family.
-- The map never forces one model call per role.
+- One agent may hold several roles at once; the effort table in `ship-it` decides which roles combine for which work. The map never forces one model call per role.
+- An agent holding several roles runs on the row of the most demanding among them: a role that runs the artifact (`qa`) or builds beats one that only reads, and `build-large` beats `build-small`.
+- The builder never holds a checking role (`plan-review`, `review`, `qa`) on its own work.
+- A one-way change gets its review from the other model family when that family is available. When it is not, the row's backup runs, and the pull request names model and effort and says the other family was unavailable.
 
 ## The fixed form
 

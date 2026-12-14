@@ -8,7 +8,8 @@ Each topic with the one file that owns it, and the slice that owns the row while
 | States (Status, Type fields, closed reasons) | `process/states.md` (planned) | A1 |
 | Model map, role definitions, fixed role form | `model-map.md` | B3 |
 | Principles (each one, One Home included) | `PRINCIPLES.md` | B3 |
-| Rules files: layers, Overrides | each repo's `AGENTS.md`; global rules in `~/.claude/AGENTS.md` | B3 |
+| Layers: which rule goes where, how Overrides work | `PRINCIPLES.md` (Layers) | B3 |
+| Repo facts and Override lines | each repo's `AGENTS.md`; global rules in `~/.claude/AGENTS.md` | B3 |
 | Topic map itself | `topic-map.md` | B3 |
 | Effort table, door list | `ship-it/SKILL.md` | A2 |
 | Review rules, reviewer reference | `ship-it/review.md` (planned) | A2 |

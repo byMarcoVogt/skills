@@ -12,6 +12,8 @@ Contract (the one home of nightshift's input and output; SKILL.md says when and 
                 Exit code 0 when the night ran to its end (parked items included), 1 when it could not start.
 
 What it does, in order (the steps' rules live in their own skills; this file only starts them):
+  0. Sweeps the worktrees: `.github/pipeline/worktree.py sweep --write` (plan: without --write), whose
+     docstring holds the rules. Its list goes into the report; a sweep that fails is a line there, never a stop.
   1. Triage, per repo, in write mode: one headless session each, one after another.
   2. Reads the GitHub Project (ids from process/states.md) and the open pull requests.
   3. Takes every item in Ready, orders it by the Dependencies field of its header (process/header.md,
@@ -28,7 +30,8 @@ variable WORKBENCH_PRESENCE=absent, the question tool switched off, the output s
 (no Learning pauses) and one line of system prompt that says so.
 
 For tests, NIGHTSHIFT_CLAUDE names the command started instead of `claude`, and NIGHTSHIFT_GH the one
-instead of `gh`: a program, or a JSON list such as ["python", "fake.py"]. Standard library only.
+instead of `gh`, and NIGHTSHIFT_SWEEP the one instead of `python worktree.py`: a program, or a JSON list such
+as ["python", "fake.py"]. Standard library only.
 """
 from __future__ import annotations
 
@@ -54,6 +57,7 @@ from scan import header         # noqa: E402  the header's one reader
 
 STATES = WORKBENCH / "process" / "states.md"
 RUNLOG = WORKBENCH / "tools" / "run-log" / "runlog.py"
+SWEEP = WORKBENCH / ".github" / "pipeline" / "worktree.py"
 PIPELINE_CONFIG = Path.home() / ".claude" / "skill-pipeline.json"
 TOOLS = "Bash,PowerShell,Read,Edit,Write,Glob,Grep,Agent,Skill"
 TRIAGE_ROLE = "build-small"     # default row: Triage writes reproduction tests and small pull requests
@@ -326,6 +330,22 @@ def session_argv(prompt: str, r: dict, sid: str) -> list[str]:
                    "--append-system-prompt", ABSENT]
 
 
+def sweep_worktrees(config: str, repos: list[str], write: bool) -> list[str]:
+    """worktree.py sweep for tonight's repos, --write on a run. Its lines for the report; a failure is a line."""
+    argv = [*command("NIGHTSHIFT_SWEEP", json.dumps([sys.executable, str(SWEEP)])), "sweep"]
+    argv += (["--write"] if write else []) + [x for r in repos for x in ("--repo", r)]
+    try:
+        p = subprocess.run(argv, cwd=str(HERE), capture_output=True, text=True, encoding="utf-8", errors="replace",
+                           timeout=900, env=dict(os.environ, SKILL_PIPELINE_CONFIG=str(Path(config).resolve())),
+                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    except (OSError, subprocess.SubprocessError) as e:
+        return [f"- the sweep did not run: {e}"]
+    lines = [l for l in p.stdout.splitlines() if l.strip()]
+    if p.returncode:
+        lines.append(f"- the sweep failed (code {p.returncode}): {(p.stderr.strip().splitlines() or [''])[-1][:300]}")
+    return lines or ["- no worktrees"]
+
+
 def session_env() -> dict:
     env = route.child_env()
     env["WORKBENCH_PRESENCE"] = "absent"
@@ -533,8 +553,11 @@ class Runner:
 
 # ---------------------------------------------------------------- report
 
-def render(night: Night, head: list[str], triage: list[str], runner: Runner | None, dry: bool) -> str:
+def render(night: Night, head: list[str], triage: list[str], runner: Runner | None, dry: bool,
+           worktrees: list[str] | None = None) -> str:
     out = [f"# nightshift {'plan (dry run)' if dry else 'report'}", ""] + head + [""]
+    if worktrees:
+        out += ["## Worktrees" + (" (dry run, nothing removed)" if dry else ""), ""] + worktrees + [""]
     if triage:
         out += ["## Triage", ""] + triage + [""]
     if dry:
@@ -606,6 +629,7 @@ def cli(argv=None) -> int:
 
 
 def night_of(a, gh, local: dict, folder: Path, head: list, dry: bool) -> int:
+    worktrees = sweep_worktrees(a.config, sorted(local), write=not dry)
     triage = []
     if not a.no_triage:
         r = row(TRIAGE_ROLE)
@@ -627,20 +651,27 @@ def night_of(a, gh, local: dict, folder: Path, head: list, dry: bool) -> int:
         prs = [p for repo in repos for p in gh.open_prs(repo)]
     except Failed as e:
         print(f"nightshift: cannot read the Project: {e}", file=sys.stderr)
+        if not dry:     # the sweep already ran: what it removed must not go unrecorded
+            folder.mkdir(parents=True, exist_ok=True)
+            (folder / "report.md").write_text("\n".join(
+                ["# nightshift report", ""] + head + [f"- stopped: cannot read the Project: {e}", "",
+                                                      "## Worktrees", ""] + worktrees + [""]), encoding="utf-8")
+            print("\n".join(["## Worktrees", ""] + worktrees))
         return 1
     night = order(items, prs, set(local), gh.issue, set(a.repo) if a.repo else None)
     if dry:
-        print(render(night, head, triage, None, dry=True))
+        print(render(night, head, triage, None, dry=True, worktrees=worktrees))
         return 0
-    return run_night(night, head, triage, gh, local, folder, a.parallel)
+    return run_night(night, head, triage, gh, local, folder, a.parallel, worktrees)
 
-def run_night(night: Night, head: list, triage: list, gh, local: dict, folder: Path, parallel: int) -> int:
+def run_night(night: Night, head: list, triage: list, gh, local: dict, folder: Path, parallel: int,
+              worktrees: list[str] | None = None) -> int:
     folder.mkdir(parents=True, exist_ok=True)
     runner = Runner(gh, night, local, folder, parallel)
     path = folder / "report.md"
 
     def report():
-        path.write_text(render(night, head, triage, runner, dry=False), encoding="utf-8")
+        path.write_text(render(night, head, triage, runner, dry=False, worktrees=worktrees), encoding="utf-8")
 
     report()
     runner.run(report)

@@ -4,7 +4,7 @@ For whoever holds `role: review` (a pull request) or `role: plan-review` (a plan
 
 - The Intent and the Acceptance Criteria (pass criteria): the plan's done-when, or the issue's header.
 - What to read: the plan, or the exact revision of the pull request and the range of the diff your check covers. That range is your scope.
-- The topic map, `topic-map.md` in `byMarcoVogt/skills`: which file owns which topic.
+- The topic map, `topic-map.md` in the Workbench: which file owns which topic.
 - A pull request's Board paragraph, when it has one.
 
 You may read the repo around the diff to check a finding. You change nothing.

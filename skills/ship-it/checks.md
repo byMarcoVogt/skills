@@ -1,6 +1,6 @@
 Read this before your first push. It lists the commands, then every check that can stop you and what to do instead. A check does not argue: do what it says, or park the piece.
 
-`P` is `.github/pipeline` in your local clone of `byMarcoVogt/skills` (the pipeline config, `~/.claude/skill-pipeline.json`, names the clones). `R` is the repo as `owner/name`, `N` the pull request number.
+`P` is `.github/pipeline` in your local clone of the Workbench (the pipeline config, `~/.claude/skill-pipeline.json`, names the clones). `R` is the repo as `owner/name`, `N` the pull request number.
 
 ## The way through
 
@@ -50,7 +50,7 @@ The guard reads the command text. Text after `--title`, `--body` and `-m` is not
 
 The gate sees that the entries it asks for exist. It cannot see who ran them, whether they really ran, or whether the pass criteria hold. That part is on you, as `SKILL.md` says.
 
-A check that refuses wrongly is not a review and not a pass. Do not work around it. Park the piece, and open an issue in `byMarcoVogt/skills` with the command and the refusal.
+A check that refuses wrongly is not a review and not a pass. Do not work around it. Park the piece, and open an issue in the Workbench with the command and the refusal.
 
 ## Not built yet
 
@@ -63,7 +63,7 @@ This page describes the pipeline as it should be. Until these changes are in, to
 - The guard also acts in worktrees of other projects under the same folder.
 - The gate asks for evidence only when a skill folder, `.github/` or a steering file changes (`model-map.md`, `AGENTS.md`, `PRINCIPLES.md`, `topic-map.md` at the repo's root, `process/`), in any repo the gate judges. Other changes pass without it.
 - The gate reads Size and Door from the pull request's body, not yet from the item's Project fields.
-- The gate does not start on its own when a pull request opens or its body changes (issue 65 in `byMarcoVogt/skills`: GitHub's default Actions policy for public repositories blocks `pull_request_target` until the owner sets a repository policy): its statuses appear after the next comment, for example an evidence entry. After you change the body, post a comment, and read `gate.py pr` before `merge.py`: an older green status may still stand.
+- The gate does not start on its own when a pull request opens or its body changes (issue 65 in the Workbench: GitHub's default Actions policy for public repositories blocks `pull_request_target` until the owner sets a repository policy): its statuses appear after the next comment, for example an evidence entry. After you change the body, post a comment, and read `gate.py pr` before `merge.py`: an older green status may still stand.
 - In a live copy the guard stops the Edit tool and most git commands. `git pull`, `git tag`, `git config` and writes from the shell still pass. Do not use that.
 - The scan for keys on push runs only where gitleaks is installed, and only in the two skill repos.
 - A revert of a merge in a skill repo fails the version check until `bump.py` has run on it.

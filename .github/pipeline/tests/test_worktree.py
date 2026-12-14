@@ -66,7 +66,7 @@ class Sweep(unittest.TestCase):
         path = where or self.folder / "repo" / branch
         git("worktree", "add", "-q", "-b", branch, str(path), "main", cwd=self.live)
         if commit:
-            (path / f"{branch}.txt").write_text(branch, encoding="utf-8")
+            (path / f"{branch.replace('/', '-')}.txt").write_text(branch, encoding="utf-8")
             git("add", "-A", cwd=path)
             git("commit", "-q", "-m", branch, cwd=path)
         return path, git("rev-parse", "HEAD", cwd=path)
@@ -113,6 +113,24 @@ class Sweep(unittest.TestCase):
         (path / "__pycache__" / "kept.txt").write_text("v2", encoding="utf-8")
         self.assertIn("(tracked-cache): merged PR #1, but changed: 1 file(s)", self.lines(write=True))
         self.assertEqual((path / "__pycache__" / "kept.txt").read_text(encoding="utf-8"), "v2")
+
+    def test_a_clean_tracked_file_in_pycache_survives_the_removal_attempt(self):
+        path, _ = self.tree("fixture")
+        (path / "__pycache__").mkdir()
+        (path / "__pycache__" / "fixture.txt").write_text("keep", encoding="utf-8")
+        (path / "__pycache__" / "x.pyc").write_bytes(b"\0")
+        git("add", "-f", "__pycache__/fixture.txt", cwd=path)
+        git("commit", "-q", "-m", "fixture", cwd=path)
+        self.prs["fixture"] = [pr(1, "fixture", git("rev-parse", "HEAD", cwd=path))]
+        self.assertIn("- removed: ", self.lines(write=True), "only the untracked .pyc was in the way")
+        self.assertFalse(path.exists())
+
+    def test_a_swept_slash_branch_leaves_no_empty_folder(self):
+        path, _ = self.merged("release/1.2", where=self.folder / "repo" / "release" / "1.2")
+        self.assertIn("- removed: ", self.lines(write=True))
+        self.assertFalse((self.folder / "repo" / "release").exists())
+        self.assertTrue((self.folder / "repo").exists(), "the repo's folder stays")
+        self.assertEqual(worktree.new("repo", "release"), self.folder / "repo" / "release")
 
     def test_changes_keep_it(self):
         cases = {"tracked": lambda p: (p / "a.txt").write_text("changed", encoding="utf-8"),

@@ -75,11 +75,11 @@ def trees(live: Path) -> list[Tree]:
     return [t for t in out if norm(t.path) != norm(live)]
 
 
-def changes(tree: Path) -> list[str]:
-    """Every path `git status` shows, ignored and untracked files included, except untracked or ignored ones in
-    __pycache__."""
+def status(tree: Path) -> tuple[list[str], list[str]]:
+    """(changes, caches): every path `git status` shows, ignored and untracked files included, split into the
+    untracked or ignored files in __pycache__ (caches) and all the rest (changes). A tracked file always counts."""
     parts = run(["git", "status", "--porcelain", "-z", "--ignored", "--untracked-files=all"], cwd=tree).split("\0")
-    left, i = [], 0
+    left, caches, i = [], [], 0
     while i < len(parts):
         entry, i = parts[i], i + 1
         if not entry:
@@ -87,9 +87,15 @@ def changes(tree: Path) -> list[str]:
         if entry[0] in "RC":
             i += 1          # a rename or copy: its original path follows
         path = entry[3:]
-        if entry[:2] not in ("??", "!!") or "__pycache__" not in Path(path).parts:     # a tracked file always counts
+        if entry[:2] in ("??", "!!") and "__pycache__" in Path(path).parts:
+            caches.append(path)
+        else:
             left.append(path)
-    return left
+    return left, caches
+
+
+def changes(tree: Path) -> list[str]:
+    return status(tree)[0]
 
 
 def pulls(slug: str, branch: str) -> list[dict]:
@@ -170,6 +176,16 @@ def held(path: Path) -> bool:
     return False
 
 
+def tidy(folder: Path, top: Path) -> None:
+    """Remove the empty folders a branch with a slash left behind, up to the worktrees folder's repo level."""
+    while under(folder, top) and norm(folder.parent) != norm(top) and norm(folder) != norm(top):
+        try:
+            folder.rmdir()      # only an empty folder; anything else stays
+        except OSError:
+            return
+        folder = folder.parent
+
+
 def remove(t: Tree, live: Path, pr: dict) -> str:
     """Read the tip and the files again, then remove the worktree and, once that worked, its branch, and the
     branch only if it still points at the pull request's head."""
@@ -181,16 +197,19 @@ def remove(t: Tree, live: Path, pr: dict) -> str:
         tip = run(["git", "rev-parse", "HEAD"], cwd=t.path).strip()
         if tip != pr["head"]["sha"]:
             return f"left: its tip moved to {tip[:7]} since it was judged"
-        if changes(t.path):
+        left, caches = status(t.path)
+        if left:
             return "left: it changed since it was judged"
     except Failed as e:
         return f"left: it could not be read again ({e})"
     try:
-        for cache in sorted(t.path.rglob("__pycache__"), key=lambda p: len(p.parts), reverse=True):
-            shutil.rmtree(cache)
+        for cache in caches:            # only what git calls untracked or ignored: a tracked file stays
+            target = t.path / cache
+            shutil.rmtree(target) if target.is_dir() else target.unlink(missing_ok=True)
         run(["git", "worktree", "remove", str(t.path)], cwd=live)
     except (Failed, OSError) as e:
         return f"left: it could not be removed ({e})"
+    tidy(t.path.parent, Path(config()["worktrees"]))
     try:
         run(["git", "update-ref", "-d", f"refs/heads/{t.branch}", pr["head"]["sha"]], cwd=live)
     except Failed as e:

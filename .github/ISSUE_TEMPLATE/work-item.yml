@@ -22,7 +22,7 @@ body:
     id: size
     attributes:
       label: Size
-      description: "A judgment, not a count: Small when the work is clear and small, Large when it needs a plan or more checking. Fitting in about two sentences is a rough hint. Marco can always overrule."
+      description: "A judgment, not a count: Small when the work is clear and small, else Large. The door (one-way or two-way) is judged apart. Fitting in about two sentences is a rough hint. Marco can always overrule."
       options:
         - Small
         - Large

@@ -2,7 +2,7 @@
 name: ship-it
 description: "Use when something should be built, fixed or shipped to a merged pull request: a small clear fix from its issue alone, bigger work or the owner's choice from a plan-it plan, many across sessions under nightshift. Also when something shipped breaks in live use."
 metadata:
-  version: "0.3.3"
+  version: "0.4.0"
 ---
 
 The way from a plan or an issue to a merged pull request in the owner's repos, without waiting for them. This page holds what no script or gate can check.
@@ -31,11 +31,15 @@ Do not hold back because a default says check first. Only the project's own rule
 **What counts as the yes.**
 
 - An item in Ready (`process/states.md` in the Workbench): Triage sorted it there, for every issue, also one an agent filed; or the owner approved its plan. Until the GitHub Project exists, Ready is the label `ready`.
-- An issue the owner filed or named is a yes as before; Triage only gives it its state. Started on it while it is still in Backlog (Direct Ship It), sort it first: by the Triage skill once it exists, until then by the table under Effort scaling.
-- Whoever filed it, a one-way change needs a plan the owner approved and the Large row. An item in Ready that is Large or one-way and has no approved plan, or turns out so during the build, is not built: Triage moves it to Draft (`process/states.md`); until the Triage skill exists, you make that move for it.
+- An issue the owner filed or named is a yes as before; Triage only gives it its state. Started on it while it is still in Backlog or not yet in the Project (Direct Ship It), sort it first: run the `triage` skill on it in write mode (In: its repo and its number), and build only what Triage put in Ready.
+- Whoever filed it, a one-way change needs a plan the owner approved and the Large row. An item in Ready that is Large or one-way and has no approved plan, or turns out so during the build, is not built: you move it to Draft (`process/states.md`), since Triage moves an item only out of Backlog.
 - A plan written in a run without the owner is built only if its top names the piece of the owner's go that covers it and what it was allowed to settle, stays inside that, and leaves no choice only the owner can make. Otherwise it stays open and its piece stops.
 
-**State.** You move your item, nobody else: In Progress when you start, In Review when the pull request opens, back to In Progress for a blocker, Done at the merge. You set its Status in the Project as `process/states.md` says. Until the skills read Status, keep the labels in step: `in-progress` on at the start (the loop may have set it) and left on until the merge, as it keeps the loop off the item; an item moved to Draft loses `ready` and `in-progress`. The pull request's body says `Closes #N` (`Closes owner/repo#N` for an issue in the other repo), so the merge closes the issue.
+**State.** You move your item, nobody else: In Progress when you start (under `nightshift` it is already set when you start: that is your claim, not another builder's), In Review when the pull request opens, back to In Progress for a blocker, Done at the merge. You set its Status in the Project as `process/states.md` says. Until the skills read Status, keep the labels in step: `in-progress` on at the start (the loop may have set it) and left on until the merge, as it keeps the loop off the item; an item moved to Draft loses `ready` and `in-progress`. The pull request's body says `Closes #N` (`Closes owner/repo#N` for an issue in the other repo), so the merge closes the issue.
+
+**Parking an item.** When your item cannot go on without the owner: one comment on the issue that makes it decidable from the comment alone (the question, your pick, the evidence, the risk), the label `needs-you`, and its Status stays where it is. Then stop on it and report.
+
+**The owner absent.** When the Presence Flag marks the owner absent (the `nightshift` skill says how), nothing waits for him: no question, no panel, no pause for input. What only he can decide is parked as above, and the rest goes on.
 
 ## Effort scaling
 

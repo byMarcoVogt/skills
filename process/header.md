@@ -57,7 +57,7 @@ none
 
 This is what the issue form in `.github/ISSUE_TEMPLATE/work-item.yml` renders, so an issue filed from the form and one filed with `gh issue create --body-file` read the same. The form has exactly these four fields. Logs and other context go below the four sections in a body file, or into a comment after the form.
 
-GitHub enforces a form's required fields only in public repositories. In a private repository a field can arrive empty, rendered as `_No response_`: that counts as missing, never as `none`, and Triage sorts the item only once all four are filled.
+GitHub enforces a form's required fields only in public repositories. In a private repository a field can arrive empty, rendered as `_No response_`: that counts as missing, never as `none`, and Triage moves the item to Ready or Draft only once all four are filled. Closing it as a duplicate or not planned needs no header.
 
 ## Not in the header
 

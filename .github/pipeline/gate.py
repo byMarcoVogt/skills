@@ -96,7 +96,8 @@ def evaluate_local(base: str, head: str) -> dict:
     """What can be known before a PR exists: one skill per change, and a version that one of the titles allows."""
     def show(ref):
         return lambda p: run(["git", "show", f"{ref}:{p}"], check=False) or None
-    paths = run(["git", "diff", "--name-only", f"{base}...{head}"]).split()
+    # --no-renames: a moved skill lists its old and its new path, so the old SKILL.md is the base
+    paths = run(["git", "diff", "--name-only", "--no-renames", f"{base}...{head}"]).split()
     merge_base = run(["git", "merge-base", base, head]).strip()
     skills = _skills(paths, show(merge_base), show(head))
     tries = [rules.check_version(f"{kind}: x", skills) for kind in rules.BUMP]

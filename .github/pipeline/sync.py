@@ -23,9 +23,9 @@ def same(a: Path, b: Path) -> bool:
     return os.path.normcase(os.path.realpath(a)) == os.path.normcase(os.path.realpath(b))
 
 
-def under(a: Path, root: Path) -> bool:
-    """Whether a, its links followed, lies inside root."""
-    return os.path.normcase(os.path.realpath(a)).startswith(os.path.normcase(os.path.realpath(root)) + os.sep)
+def under(path: str, root: Path) -> bool:
+    """Whether path lies inside root (case and slashes as Windows compares them)."""
+    return os.path.normcase(os.path.abspath(path)).startswith(os.path.normcase(os.path.abspath(root)) + os.sep)
 
 
 def link(target: Path, at: Path) -> None:
@@ -49,16 +49,20 @@ def pull(path: Path) -> list[str]:
     return []
 
 
-def is_link(at: Path) -> bool:
-    """A junction or a symbolic link, also one whose target is gone."""
-    return at.is_symlink() or (hasattr(at, "is_junction") and at.is_junction())
+def link_target(at: Path) -> str | None:
+    """Where a junction or symbolic link points, also when that is gone; None for anything else."""
+    try:
+        target = os.readlink(at)
+    except (OSError, ValueError):
+        return None
+    return target.removeprefix("\\\\?\\").removeprefix("\\??\\")
 
 
 def unlink(at: Path) -> None:
-    """Remove the link itself, never what it points at."""
-    if at.is_junction():
+    """Remove the link itself, never what it points at: rmdir takes a junction or a directory link off."""
+    try:
         os.rmdir(at)
-    else:
+    except OSError:
         at.unlink()
 
 
@@ -92,13 +96,15 @@ def sync(adopt: tuple[str, ...] = ()) -> list[str]:
         target = targets[0]
         if at.exists() and same(target, at):
             continue
-        # a link this pipeline made, onto a skill that has since moved (its target is gone or lies in a
-        # pipeline repo), follows the skill; a separate folder is replaced only with --adopt
-        ours = is_link(at) and (not at.exists() or any(under(at, r) for r in repos))
+        # a link into a pipeline repo is one this pipeline made: it follows its skill when the skill moves (inside
+        # its repo or to the other one), also when its old target is gone. A separate folder, or a link to any
+        # other place, is replaced only with --adopt.
+        pointed = link_target(at)
+        ours = pointed is not None and any(under(pointed, r) for r in repos)
         if ours:
             unlink(at)
             print(f"moved the link {at}: its skill now lives in {target}")
-        elif at.exists() or is_link(at):
+        elif at.exists() or pointed is not None:
             if at.name not in adopt:
                 problems.append(f"{at} is a separate folder, not the link to {target}. Run sync.py --adopt {at.name}")
                 continue

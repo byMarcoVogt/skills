@@ -22,7 +22,7 @@ def cli() -> int:
         raise Failed(rules.check_title(a.title)[1])
     root = Path(run(["git", "rev-parse", "--show-toplevel"]).strip())
     base = run(["git", "merge-base", a.base, "HEAD"]).strip()
-    changed = run(["git", "diff", "--name-only", base], cwd=root).split()
+    changed = run(["git", "diff", "--name-only", "--no-renames", base], cwd=root).split()
     changed += run(["git", "ls-files", "--others", "--exclude-standard"], cwd=root).split()
     skills = sorted({d for d in map(rules.skill_dir, changed) if d and (root / d / "SKILL.md").exists()})
     if len(skills) != 1:

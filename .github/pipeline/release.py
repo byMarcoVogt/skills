@@ -21,7 +21,7 @@ def cli() -> int:
     sha = run(["git", "rev-parse", "HEAD"], cwd=root).strip()
     subject = run(["git", "log", "-1", "--format=%s"], cwd=root).strip()
     changed = {rules.skill_name(d) for d in map(rules.skill_dir, run(
-        ["git", "diff", "--name-only", "HEAD~1", "HEAD"], cwd=root, check=False).split()) if d}
+        ["git", "diff", "--name-only", "--no-renames", "HEAD~1", "HEAD"], cwd=root, check=False).split()) if d}
     released = set()
     for tag in (t["name"] for t in paged(f"repos/{a.repo}/tags")):
         name, sep, v = tag.rpartition("--v")

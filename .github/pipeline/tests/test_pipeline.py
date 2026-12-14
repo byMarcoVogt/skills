@@ -1040,6 +1040,9 @@ class TwoLayouts(unittest.TestCase):
             def deny(tool, inp):
                 return git_guard.decide({"tool_name": tool, "tool_input": inp, "cwd": "C:/elsewhere"}, cfg)
             self.assertIsNotNone(deny("Bash", {"command": f"rm -rf {p('pub/skills/demo')}"}))
+            self.assertIsNotNone(deny("Bash", {"command": f"rm -rf {p('pub/skills/demo')}/"}))      # issue 83
+            self.assertIsNotNone(deny("Bash", {"command": f"rm -rf {p('priv/flat')}/"}))
+            self.assertIsNotNone(deny("Bash", {"command": f"rm -rf {p('links/flat')}/"}))
             self.assertIsNotNone(deny("Bash", {"command": f"rm -rf {p('links/demo')}"}))
             self.assertIsNotNone(deny("Bash", {"command": f"rm -rf {p('links/flat')}"}))
             self.assertIsNotNone(deny("Edit", {"file_path": p("links/demo/SKILL.md")}))
@@ -1136,3 +1139,48 @@ class SyncLinks(unittest.TestCase):
         problems = self.sync()
         self.assertIn("--adopt slides", problems[0])
         self.assertEqual(self.target("slides"), Path(os.path.realpath(other)))
+
+    def test_a_dangling_link_to_another_place_is_not_taken(self):
+        import shutil
+        import subprocess
+        other = self.root / "elsewhere" / "slides"
+        other.mkdir(parents=True)
+        subprocess.run(["cmd", "/c", "mklink", "/J", str(self.links / "slides"), str(other)], capture_output=True,
+                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        shutil.rmtree(other)                                # the owner moved that checkout away for a while
+        self.skill("pub/skills/slides")
+        problems = self.sync()
+        self.assertIn("--adopt slides", problems[0])
+        self.assertTrue(os.path.lexists(self.links / "slides"))
+
+
+class LocalGateMove(unittest.TestCase):
+    """The pre-push check sees a moved skill's old SKILL.md too: git lists a rename only by its new path."""
+
+    def test_a_move_without_a_bump_is_refused_before_the_push(self):
+        import subprocess
+        import tempfile
+        import gate
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as tmp:
+            def git(*args):
+                return subprocess.run(["git", "-C", tmp, *args], capture_output=True, text=True, check=True,
+                                      creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout
+            git("init", "-q", "-b", "main")
+            git("config", "user.email", "t@t")
+            git("config", "user.name", "t")
+            (Path(tmp) / "slides").mkdir()
+            (Path(tmp) / "slides" / "SKILL.md").write_text(md("1.0.0"), encoding="utf-8")
+            git("add", "-A")
+            git("commit", "-q", "-m", "base")
+            git("checkout", "-q", "-b", "move")
+            (Path(tmp) / "skills").mkdir()
+            git("mv", "slides", "skills/slides")
+            git("commit", "-q", "-m", "move")
+
+            def run(args, cwd=None, check=True, stdin=None):
+                return subprocess.run(args, cwd=tmp, capture_output=True, text=True,
+                                      creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout
+            with mock.patch.object(gate, "run", run):
+                ok, text = gate.evaluate_local("main", "move")["pipeline/version"]
+        self.assertFalse(ok, text)

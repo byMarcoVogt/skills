@@ -219,7 +219,7 @@ def decide(payload: dict, cfg: dict) -> str | None:
             return (f"'git {sub}' would change the live copy of main. It is read-only here: "
                     "create a worktree (git worktree add) and work on a branch there.")
 
-    live_path = [re.escape(norm(x).rstrip("/")) + r"(/skills)?(/[\w.-]+)?[\"']?(\s|$)" for x in live + linked]
+    live_path = [re.escape(norm(x).rstrip("/")) + r"(/skills)?(/[\w.-]+)?/?[\"']?(\s|$)" for x in live + linked]
     for s in PIPELINE.finditer(command):            # a removal is judged within its own call or pipe
         r = next((r for r in REMOVE.finditer(s.group(0)) if not GIT_BEFORE.search(s.group(0)[:r.start()])), None)
         if not r:

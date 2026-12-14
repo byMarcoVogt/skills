@@ -51,7 +51,8 @@ A plan is a Markdown file in `plans/` plus one tracking issue of Type Plan. The 
 
 - [Workbench](https://github.com/users/byMarcoVogt/projects/1), user project number 1 of `byMarcoVogt`, private, linked to both repos. Read it with `gh project item-list 1 --owner byMarcoVogt`.
 - Fields: Status (the six values above, in that order) and Item type (the three values above). Views: Board (by Status), and one table per Item type (Roadmaps, Plans, Issues).
-- New issues of both repos are added on their own, with Status Backlog: the Project's built-in workflows "Auto-add to project" (one per repo) and "Item added to project" (sets Backlog). Item type of a new issue is set by Triage when it sorts it.
+- New issues of both repos are added on their own, with Status Backlog: the Project's built-in workflows "Auto-add to project" (one per repo) and "Item added to project" (sets Backlog). They are set only in the Project's web page; until they are on, whoever opens an issue adds it with Status Backlog. Item type of a new issue is set by Triage when it sorts it.
 - Every open issue of both repos is in it with a Status. When the Project started (14.12.2026), each open issue came in with Item type Issue and its Status from its labels: `in-progress` gave In Progress, else `needs-you` gave Draft (it waits for Marco), else `ready` gave Ready, else Backlog.
+- A closed issue is archived from the Project, whatever its Status: Done is kept for merged work, so the built-in workflow "Item closed" (it sets Done) stays off.
 
 The labels `ready` and `in-progress` repeat Status from before the Project. They go once the skills read and write Status instead.

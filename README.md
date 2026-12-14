@@ -11,22 +11,7 @@ Agent Skills I built for my own daily work with Claude Code and Codex. Each one 
 
 ## Design principles
 
-**Skills have to change faster than models.** Every skill is a hypothesis that the model can't do this on its own yet. Instructions written for previous models become dead weight, or even gate what newer models could do for you.
-
-**1. A skill earns its place only if work goes worse without it.**
-- Real use is the primary evidence. [Skill trials](skill-trials) runs one ablation or variant of a skill through a window of real work, then keeps it, rebuilds what went missing or added value, or retires the skill.
-
-*How I measure:* a trial is written down before it starts: what should go worse or better, and over how many sessions. Afterwards I compare those sessions with recent ones on how often I had to step in (correct or re-explain). If I switch back during the trial, that settles it.
-
-**2. A skill is valuable real estate.**
-- Each word has to carry meaning and invoke the right behavior.
-- The benchmark: each SKILL.md records its size in bytes at the last major release in `metadata.benchmark`. Lines don't count, so formatting for readers stays free.
-  - Minor versions stay at or under it.
-  - To add, condense first or cut what is no longer needed.
-  - What became deterministic is left out of the text and moves into code or hooks.
-  - Only a new major version resets it, ideally after a [Skill trials](skill-trials) trial.
-
-*Example:* Skill trials, then called Earn its place, came from such a reset. It replaced my 106-line skill-writer with 17 lines.
+See [PRINCIPLES.md](PRINCIPLES.md).
 
 ## Install
 

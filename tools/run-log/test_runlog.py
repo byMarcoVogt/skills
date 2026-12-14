@@ -1,4 +1,4 @@
-"""The helper's contract case: python -m unittest tools/run-log/test_runlog.py
+"""The helper's contract case: from tools/run-log, python -m unittest test_runlog
 
 case/ holds synthetic data only, shaped like Claude Code's documented OTLP JSON export
 (claude_code.api_request log records) plus two marks. case/expected.jsonl is the query's

@@ -3,7 +3,8 @@
 Contract
   Input:  OTLP over HTTP with JSON bodies (OTEL_EXPORTER_OTLP_PROTOCOL=http/json),
           POST /v1/logs, /v1/metrics, /v1/traces on 127.0.0.1:4318.
-  Output: one line per export request, the OTLP JSON body unchanged, appended to
+  Output: one line per export request, the OTLP JSON body re-serialised compactly (same content,
+          whitespace and escapes may differ), appended to
           <dir>/<signal>-<UTC date>.jsonl (signal: logs, metrics, traces).
           Same line format as the OpenTelemetry Collector's file exporter with
           format json, so a collector can replace this file without changing a reader.
@@ -13,18 +14,26 @@ A protobuf body gets 415, so a wrong protocol setting shows in `claude --debug-f
 as a `[3P telemetry]` error instead of silently empty files.
 
 Start:  python tools/run-log/receiver.py [--dir DIR] [--port 4318]
-        Default DIR: ~/.claude/run-log/otel. Standard library only.
+        Default DIR: <run-log dir>/otel, the folder runlog.py reads (RUN_LOG_DIR or ~/.claude/run-log).
+        Refuses to start when the port is taken, so a second copy cannot sit there silently.
+        Standard library only.
 """
 import argparse
 import json
 import pathlib
+import sys
 import threading
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-DEFAULT_DIR = pathlib.Path.home() / ".claude" / "run-log" / "otel"
+from runlog import default_dir
+
 SIGNALS = {"/v1/logs": "logs", "/v1/metrics": "metrics", "/v1/traces": "traces"}
 _lock = threading.Lock()
+
+
+class Server(ThreadingHTTPServer):
+    allow_reuse_address = False   # on Windows reuse would let a second copy bind the same port
 
 
 def make_handler(out_dir: pathlib.Path):
@@ -61,12 +70,16 @@ def make_handler(out_dir: pathlib.Path):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--dir", type=pathlib.Path, default=DEFAULT_DIR)
+    ap.add_argument("--dir", type=pathlib.Path, default=None)
     ap.add_argument("--port", type=int, default=4318)
     a = ap.parse_args()
-    a.dir.mkdir(parents=True, exist_ok=True)
-    server = ThreadingHTTPServer(("127.0.0.1", a.port), make_handler(a.dir))
-    print(f"run-log receiver on 127.0.0.1:{a.port}, writing to {a.dir}", flush=True)
+    out = a.dir or default_dir() / "otel"
+    out.mkdir(parents=True, exist_ok=True)
+    try:
+        server = Server(("127.0.0.1", a.port), make_handler(out))
+    except OSError as e:
+        sys.exit(f"run-log receiver: port {a.port} is taken ({e}); is it already running?")
+    print(f"run-log receiver on 127.0.0.1:{a.port}, writing to {out}", flush=True)
     server.serve_forever()
 
 

@@ -1,0 +1,38 @@
+# The shared header of process/header.md in byMarcoVogt/skills, as an issue form.
+# That file is the home of the fields: change them there first, then here and in the other repo's copy.
+name: Work item
+description: A fix, a change or an idea, with the shared header.
+body:
+  - type: textarea
+    id: intent
+    attributes:
+      label: Intent
+      description: "One sentence: what should be achieved, and why if it is not obvious."
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance_criteria
+    attributes:
+      label: Acceptance Criteria
+      description: "How you know it is done. Each one binary: a check and the result expected, or for a bug the reproduction that fails before and passes after."
+      placeholder: "- A check and the result expected."
+    validations:
+      required: true
+  - type: dropdown
+    id: size
+    attributes:
+      label: Size
+      description: "Small when Intent and Acceptance Criteria fit in two sentences, else Large."
+      options:
+        - Small
+        - Large
+    validations:
+      required: true
+  - type: textarea
+    id: dependencies
+    attributes:
+      label: Dependencies
+      description: "What must be done first: issues as owner/repo#N, plans as their path in plans/. Write none when nothing."
+      placeholder: none
+    validations:
+      required: true

@@ -1,0 +1,54 @@
+# States
+
+Every work item, issue or plan, has exactly one state: its Status in one GitHub Project over both repos (`byMarcoVogt/skills` and `byMarcoVogt/skills-private`). The skills are only the moves between states. Small work, Large work and a night of many items are not three pipelines but three paths through the same row. Nothing reacts on its own: each skill asks the Project for what lies in its state.
+
+This file is the one home of the states. The Project is the one list: no second editable list, label or file beside it says what state an item is in.
+
+## Status
+
+| Status | Means | Moved in by |
+|---|---|---|
+| Backlog | New, not yet sorted. Every new issue starts here. | the Project, when the issue is added |
+| Draft | Needs a plan before it is built: Large, or a one-way door. The plan is being written or waits for Marco. | Triage |
+| Ready | Sorted, or its plan approved: it may be built. | Triage for Small two-way work; Marco's approval of the plan for Draft |
+| In Progress | Being built. | `ship-it`, when it starts |
+| In Review | Built, its pull request open and being checked. A blocker sends it back to In Progress. | `ship-it`, when the pull request opens |
+| Done | Merged. | `ship-it`, at the merge |
+
+Paths through the row:
+
+| Path | Status in order | Who moves it |
+|---|---|---|
+| Small work | Backlog, Ready, In Progress, In Review, Done | Triage, nightshift, `ship-it` |
+| Large work or a one-way door | Backlog, Draft, Ready, In Progress, In Review, Done | Triage, `plan-it`, Marco's approval, nightshift, `ship-it` |
+| Direct ship-it | Backlog or Ready, then In Progress, In Review, Done | Marco starts `ship-it`; Triage runs inside it |
+| A night | not its own path: nightshift takes everything in Ready | nightshift starts `ship-it` per item |
+
+## Closed without a build
+
+Not planned and Cannot Reproduce are not Status values. They are closed issues:
+
+| Case | How it is closed |
+|---|---|
+| Not planned (an edge case, out of scope, a duplicate) | closed with reason "not planned"; a duplicate names its leading issue |
+| Cannot Reproduce (a bug Triage could not reproduce) | closed with reason "not planned" and the label `cannot-reproduce` |
+
+A closed issue stays findable. A repeat report reopens it instead of starting a new one.
+
+## Type
+
+| Type | What it is |
+|---|---|
+| Roadmap | Direction, not yet a committed piece of work. Gets its own plan when it is due. |
+| Plan | The tracking issue of a plan. |
+| Issue | Everything else: a fix, a change, an idea. |
+
+A plan is a Markdown file in `plans/` plus one tracking issue of Type Plan. The plan's frontmatter holds its header (`header.md`); the tracking issue links to the plan file and carries the Status.
+
+## The Project
+
+- One user project of `byMarcoVogt`, with the fields Status (the six values above, in that order) and Type (the three values above).
+- New issues of both repos are added on their own, with Status Backlog.
+- Every open issue of both repos is in it with a Status.
+
+The labels `ready` and `in-progress` repeat Status from before the Project. They go once the skills read and write Status instead.

@@ -22,7 +22,7 @@ AGENT_LINE = "Filed by an agent."
 MARKER = re.compile(r"<!--\s*triage:\s*verdict=(?P<verdict>[\w-]+)\s+sha=(?P<sha>[0-9a-f]+)"
                     r"(?:\s+reason=(?P<reason>.*?))?\s*-->")
 ONE_PARAGRAPH = {"size", "dependencies"}  # free context may follow them below a blank line
-DEPENDENCY = re.compile(r"#\d+|plans/")  # header.md: issues as owner/repo#N, plans by their path
+DEPENDENCY = re.compile(r"^\s*(?:[-*]\s*)?(?:[\w.-]+/[\w.-]+)?(?:#\d+|plans/\S+)")  # owner/repo#N, #N or a plan path
 
 
 def body_sha(body: str) -> str:
@@ -49,14 +49,13 @@ def header(body: str) -> dict:
     for label, key in FIELDS:
         value = sections.get(label.lower())
         if value is not None and key in ONE_PARAGRAPH:
-            # The form writes one blank line under the heading; more means the field was left blank.
-            value = "" if raw[label.lower()].startswith("\n\n") else value.split("\n\n")[0].strip()
+            value = value.split("\n\n")[0].strip()
         out[key] = None if value is None or value.strip().lower() in EMPTY else value
     if out["size"] is not None and out["size"].strip() not in ("Small", "Large"):
         out["size"] = None
     deps = out["dependencies"]
     if deps is not None and deps.strip().lower() != "none" and not all(
-            DEPENDENCY.search(line) for line in deps.splitlines() if line.strip()):
+            DEPENDENCY.match(line) for line in deps.splitlines() if line.strip()):
         out["dependencies"] = None
     return out
 

@@ -66,6 +66,10 @@ class Header(unittest.TestCase):
         body = FULL.replace("none\n", "\n\nChecked against #47 before filing.\n")
         self.assertIn("dependencies", scan.describe(issue(body))["missing"])
 
+    def test_extra_blank_line_before_a_reference_is_read(self):
+        body = FULL.replace("none\n", "\n\nowner/repo#12\n")
+        self.assertEqual(scan.describe(issue(body))["missing"], [])
+
     def test_dependencies_as_references_are_read(self):
         body = FULL.replace("none\n", "- owner/repo#12\n- plans/2026-12-x.md\n")
         self.assertEqual(scan.describe(issue(body))["missing"], [])

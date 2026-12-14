@@ -5,20 +5,21 @@ Each topic with the one file that owns it, and the slice that owns the row while
 | Topic | Owning file | Owner |
 |---|---|---|
 | Shared header schema (Intent, Acceptance Criteria, Size, Dependencies) | `process/header.md` | A1 |
-| States (Status, Type fields, closed reasons) | `process/states.md` | A1 |
+| States (Status, Item type fields, closed reasons), the GitHub Project (number, link, workflows) | `process/states.md` | A1 |
 | Issue form | `.github/ISSUE_TEMPLATE/work-item.yml`, same file in the owner's private repo | A1 |
 | Model map, role definitions, fixed role form | `model-map.md` | B3 |
 | Principles (each one, One Home included) | `PRINCIPLES.md` | B3 |
 | Layers: which rule goes where, how Overrides work | `PRINCIPLES.md` (Layers) | B3 |
 | Repo facts and Override lines | each repo's `AGENTS.md`; global rules in `~/.claude/AGENTS.md` | B3 |
 | Topic map itself | `topic-map.md` | B3 |
-| Effort table, door list | `ship-it/SKILL.md` | A2 |
-| Review rules, reviewer reference | `ship-it/review.md` (planned) | A2 |
-| Gate rules | `.github/pipeline/gate.py` and `ship-it/checks.md` | A2 |
+| Effort table, door list, how a pull request declares Size and Door | `ship-it/SKILL.md` (Effort scaling) | A2 |
+| Review rules for the builder (who reviews, judging findings) | `ship-it/SKILL.md` (Review) | A2 |
+| Reviewer reference: Review Design, Review Lenses (One Home and Accidental Constraint included), plan review criteria | `ship-it/review.md` | A2 |
+| Gate rules (which evidence a pull request needs, one-way paths) | `.github/pipeline/rules.py`, called by `gate.py`; described for builders in `ship-it/checks.md` | A2 |
 | Guard: live copy vs worktrees | `.github/pipeline/git_guard.py` | G43 (issue 43, after A2) |
 | Triage contract (input, output, verdicts, Status seam) | `triage/SKILL.md` | A3 |
 | Nightshift contract | `nightshift/SKILL.md` (planned) | A4 |
-| Run Log fields, helper contract | Run Log helper file (planned) | A5 |
+| Run Log fields, helper contract | `tools/run-log/runlog.py` (contract at the top) | A5 |
 | Rule log, rule lifecycle | `retro` skill (planned) | A6 |
 | Snippet proposal | a plan in the owner's private repo (planned) | B5 |
 | Eval proposal | a plan in the owner's private repo (planned) | B4 |

@@ -2,7 +2,7 @@
 name: ship-it
 description: "Use when something should be built, fixed or shipped to a merged pull request: a small clear fix from its issue alone, bigger work or the owner's choice from a plan-it plan, many across sessions under nightshift. Also when something shipped breaks in live use."
 metadata:
-  version: "0.5.0"
+  version: "0.6.0"
 ---
 
 The way from a plan or an issue to a merged pull request in the owner's repos, without waiting for them. This page holds what no script or gate can check.

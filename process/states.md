@@ -9,9 +9,9 @@ This file is the one home of the states. The Project is the one list, the Single
 | Status | Means | Moved in by |
 |---|---|---|
 | Backlog | New, not yet sorted. Every new issue starts here. | the Project, when the issue is added |
-| Draft | Needs a plan before it is built: Large, or a one-way door. The plan is being written or waits for Marco. | Triage |
+| Draft | Needs a plan before it is built: Large, or a one-way door. The plan is being written or waits for Marco. | Triage, out of Backlog; `ship-it`, for a Ready item that turns out Large or one-way |
 | Ready | Sorted, or its plan approved: it may be built. | Triage for Small two-way work; Marco's approval of the plan for Draft |
-| In Progress | Being built. | `ship-it`, when it starts |
+| In Progress | Being built. | `ship-it`, when it starts; nightshift right before it starts `ship-it`, so a second night does not take it |
 | In Review | Built, its pull request open and being checked. A blocker sends it back to In Progress. | `ship-it`, when the pull request opens |
 | Done | Merged. | `ship-it`, at the merge |
 

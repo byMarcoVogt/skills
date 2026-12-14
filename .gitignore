@@ -4,3 +4,7 @@
 mine/
 .route/
 __pycache__/
+
+# a mod's generated files (Claude Code's types, the mod's own settings)
+**/.claude-plugin/types/
+**/.token-report/

@@ -80,14 +80,17 @@ def evaluate_pr(repo: str, number: int) -> tuple[str, dict]:
 
     comments = [{"author": c["user"]["login"], "body": c["body"]}
                 for c in paged(f"repos/{repo}/issues/{number}/comments")]
-    needed = bool(skills) or bool(rules.protected_files(paths))
+    roles = rules.role_changes(api(f"repos/{repo}/contents/{rules.MODEL_MAP}?ref={base}", raw=True),
+                               api(f"repos/{repo}/contents/{rules.MODEL_MAP}?ref={head}", raw=True)
+                               ) if rules.MODEL_MAP in paths else []
+    one_way = bool(rules.protected_files(paths)) or bool(roles)
+    needed = bool(skills) or one_way or bool(rules.steering_files(paths))
     found = rules.find_evidence(comments, head, owner, rules.files_hash(files))
     return head, {
         "pipeline/title": rules.check_title(title),
         "pipeline/version": rules.check_version(title, skills),
         "pipeline/evidence": rules.check_evidence(found, needed, _undo_of(repo, title, head, skills),
-                                                  rules.review_reason(paths, pr.get("body")),
-                                                  bool(rules.protected_files(paths))),
+                                                  rules.review_reason(paths, pr.get("body"), roles), one_way),
         "pipeline/protected-files": rules.check_protected(paths),
     }
 

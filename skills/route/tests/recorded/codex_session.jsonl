@@ -1,0 +1,4 @@
+{"type": "session_meta", "payload": {"cli_version": "0.172.0"}}
+{"type": "turn_context", "payload": {"model": "gpt-6.2-sol", "effort": "low"}}
+{"type": "event_msg", "payload": {"type": "token_count", "rate_limits": {"primary": {"used_percent": 2.0, "window_minutes": 300, "resets_at": 1796143108}, "secondary": {"used_percent": 12.0, "window_minutes": 10080, "resets_at": 1796469759}}}}
+{"type": "event_msg", "payload": {"type": "token_count", "rate_limits": {"primary": {"used_percent": 2.0, "window_minutes": 300, "resets_at": 1796143108}, "secondary": {"used_percent": 12.0, "window_minutes": 10080, "resets_at": 1796469759}}}}

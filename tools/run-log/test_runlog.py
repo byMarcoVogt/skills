@@ -6,10 +6,12 @@ expected output, checked by hand: build session 2500 input tokens, 10.0 s; revie
 the unmarked third session appears only with --all.
 """
 import contextlib
+import gzip
 import io
 import json
 import pathlib
 import shutil
+import socket
 import tempfile
 import threading
 import unittest
@@ -46,9 +48,17 @@ class ContractCase(unittest.TestCase):
             srv = ThreadingHTTPServer(("127.0.0.1", 0), receiver.make_handler(tmp / "otel"))
             threading.Thread(target=srv.serve_forever, daemon=True).start()
             url = f"http://127.0.0.1:{srv.server_address[1]}/v1/logs"
-            for line in (CASE / "otel" / "logs-2026-12-14.jsonl").read_text(encoding="utf-8").splitlines():
-                req = urllib.request.Request(url, line.encode(), {"Content-Type": "application/json"})
-                self.assertEqual(urllib.request.urlopen(req).status, 200)
+            lines = (CASE / "otel" / "logs-2026-12-14.jsonl").read_text(encoding="utf-8").splitlines()
+            req = urllib.request.Request(url, lines[0].encode(), {"Content-Type": "application/json"})
+            self.assertEqual(urllib.request.urlopen(req).status, 200)
+            # the second batch chunked and gzipped, as a Node or Bun exporter may send it
+            data = gzip.compress(lines[1].encode())
+            with socket.create_connection(srv.server_address) as c:
+                c.sendall(b"POST /v1/logs HTTP/1.1\r\nHost: x\r\nContent-Type: application/json\r\n"
+                          b"Content-Encoding: gzip\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n"
+                          + b"".join(b"%x\r\n%s\r\n" % (len(p), p) for p in (data[:10], data[10:]))
+                          + b"0\r\n\r\n")
+                self.assertIn(b" 200 ", c.recv(1024))
             srv.shutdown()
             srv.server_close()
             shutil.copy(CASE / "marks.jsonl", tmp / "marks.jsonl")

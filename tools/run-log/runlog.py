@@ -178,8 +178,12 @@ def main(argv=None) -> int:
             "work_item.outcome": a.outcome, "work_item.retries": a.retries}}
         if a.commit:
             rec["attributes"]["vcs.ref.head.revision"] = a.commit
-        with open(d / "marks.jsonl", "a", encoding="utf-8") as f:
-            f.write(json.dumps(rec) + "\n")
+        with open(d / "marks.jsonl", "a+b") as f:
+            lead = b""
+            if f.seek(0, 2):   # a line cut off earlier is closed first, so this mark stays its own line
+                f.seek(-1, 2)
+                lead = b"" if f.read(1) == b"\n" else b"\n"
+            f.write(lead + json.dumps(rec).encode("utf-8") + b"\n")
         return 0
 
     if not any((d / "otel").glob("logs-*.jsonl")):

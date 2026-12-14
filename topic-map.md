@@ -17,6 +17,7 @@ Each topic with the one file that owns it, and the slice that owns the row while
 | Reviewer reference: Review Design, Review Lenses (One Home and Accidental Constraint included), plan review criteria | `skills/ship-it/review.md` | A2 |
 | Gate rules (which evidence a pull request needs, one-way paths, steering files, model map role changes) | `.github/pipeline/rules.py`, called by `gate.py`; described for builders in `skills/ship-it/checks.md` | A2 |
 | Guard: live copy vs worktrees | `.github/pipeline/git_guard.py` | G43 (issue 43, after A2) |
+| Worktree lifecycle (where a worktree is made, when the sweep removes it) | `.github/pipeline/worktree.py` (the rules at the top) | issue 113 |
 | Triage contract (input, output, verdicts, Status seam) | `skills/triage/SKILL.md` | A3 |
 | Nightshift contract | `nightshift/SKILL.md` (planned) | A4 |
 | Run Log fields, helper contract | `tools/run-log/runlog.py` (contract at the top) | A5 |

@@ -1007,10 +1007,12 @@ class MergeWithoutGate(unittest.TestCase):
     """merge.py in a repo without a gate: green checks on the head commit, that exact commit, then only a fetch."""
     PR = {"merged": False, "state": "open", "title": "fix: x", "head": {"sha": SHA, "ref": "fix-x"}}
 
-    def go(self, runs=(("tests", "completed", "success"),), statuses=(), gate=False, heads=(SHA, SHA), wait=0):
+    def go(self, runs=(("tests", "completed", "success"),), statuses=(), gate=False, heads=(SHA, SHA), wait=0,
+           head_repo="me/jobby"):
         import merge
         from unittest import mock
-        calls, pulls = [], iter([dict(self.PR, head={"sha": h, "ref": "fix-x"}) for h in heads])
+        where = {"full_name": head_repo} if head_repo else None
+        calls, pulls = [], iter([dict(self.PR, head={"sha": h, "ref": "fix-x", "repo": where}) for h in heads])
 
         def api(path, method="GET", fields=None, raw=False):
             calls.append((method, path, fields))
@@ -1069,6 +1071,16 @@ class MergeWithoutGate(unittest.TestCase):
             self.assertIsInstance(err, Exception, (runs, statuses))
             self.assertEqual(self.merged(calls), [], (runs, statuses))
             self.assertFalse([c for c in calls if c[0] == "RUN"], "nothing fetched when nothing merged")
+
+    def test_the_head_branch_is_deleted_only_in_the_repo_it_was_merged_into(self):
+        """A PR from a fork names the fork's branch: a branch of the same name here is not its to delete."""
+        for head_repo, deleted in (("me/jobby", True), ("Me/Jobby", True), ("someone/jobby", False), (None, False)):
+            calls, err = self.go(head_repo=head_repo)
+            self.assertIsNone(err, head_repo)
+            self.assertEqual(len(self.merged(calls)), 1, head_repo)
+            dels = [c for c in calls if c[0] == "DELETE"]
+            self.assertEqual(dels, [("DELETE", "repos/me/jobby/git/refs/heads/fix-x", None)] if deleted else [],
+                             head_repo)
 
     def test_a_head_that_moved_after_the_check_is_refused(self):
         calls, err = self.go(heads=(SHA, OTHER))

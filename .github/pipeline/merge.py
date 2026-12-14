@@ -45,6 +45,19 @@ def wait_green(repo: str, sha: str, seconds: int) -> None:
         time.sleep(5)
 
 
+def delete_head(repo: str, pr: dict) -> None:
+    """Delete the merged PR's branch on GitHub, but only in the repo the PR was merged into: a PR from a fork
+    names a branch of the fork, and a branch of the same name here is someone else's work."""
+    head = (pr["head"].get("repo") or {}).get("full_name", "")
+    if head.lower() != repo.lower():
+        print(f"left the branch {pr['head']['ref']}: it lives in {head or 'a deleted fork'}, not in {repo}")
+        return
+    try:
+        api(f"repos/{repo}/git/refs/heads/{pr['head']['ref']}", "DELETE")
+    except Failed:
+        pass        # GitHub already removed the branch
+
+
 def has_gate(repo: str) -> bool:
     """A pipeline repo from the config, or any repo with .github/pipeline on its main, has a gate."""
     try:
@@ -133,10 +146,7 @@ def merge_nogate(repo: str, number: int, pr: dict, wait: int, live: str | None =
                          "ran, nothing was merged. Run merge.py again for the new commit.")
         api(f"repos/{repo}/pulls/{number}/merge", "PUT",
             {"merge_method": "squash", "sha": sha, "commit_title": f"{pr['title']} (#{number})", "commit_message": ""})
-        try:
-            api(f"repos/{repo}/git/refs/heads/{pr['head']['ref']}", "DELETE")
-        except Failed:
-            pass
+        delete_head(repo, pr)
         print(f"merged #{number}: {pr['title']}")
     path = live_copy(repo, live)
     if path is None:
@@ -162,10 +172,7 @@ def merge(repo: str, number: int, wait: int = 180, live: str | None = None) -> N
         wait_green(repo, sha, wait)
         api(f"repos/{repo}/pulls/{number}/merge", "PUT",
             {"merge_method": "squash", "sha": sha, "commit_title": f"{pr['title']} (#{number})", "commit_message": ""})
-        try:
-            api(f"repos/{repo}/git/refs/heads/{pr['head']['ref']}", "DELETE")
-        except Failed:
-            pass        # GitHub already removed the branch
+        delete_head(repo, pr)
         print(f"merged #{number}: {pr['title']}")
 
     # the release workflow tags the new version; wait for it, then make it live here

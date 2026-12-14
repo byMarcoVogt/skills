@@ -709,7 +709,7 @@ class Privacy(unittest.TestCase):
         # generic patterns here; the owner's own words (names, folder names) come from ROUTE_PRIVATE_WORDS
         # (comma-separated) on the owner's machine, so this public file does not list them
         words = [re.escape(w.strip()) for w in os.environ.get("ROUTE_PRIVATE_WORDS", "").split(",") if w.strip()]
-        bad = re.compile("|".join([r"[A-Za-z]:[/\\]+Users\b", "/home/[a-z]", "/Users/[A-Za-z]",
+        bad = re.compile("|".join([r"[A-Za-z]:[/\\]+(?:Users|Claude)\b", "/home/[a-z]", "/Users/[A-Za-z]",
                                    r"AppData[/\\]"] + words))
         for path in HERE.parent.rglob("*"):
             if path.is_file() and path.suffix in (".py", ".md", ".json", ".jsonl", ".txt") \

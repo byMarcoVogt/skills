@@ -57,31 +57,32 @@ RUNLOG = WORKBENCH / "tools" / "run-log" / "runlog.py"
 PIPELINE_CONFIG = Path.home() / ".claude" / "skill-pipeline.json"
 TOOLS = "Bash,PowerShell,Read,Edit,Write,Glob,Grep,Agent,Skill"
 TRIAGE_ROLE = "build-small"     # default row: Triage writes reproduction tests and small pull requests
-ABSENT = ("The owner is absent: this is an unattended nightshift session (Presence Flag). Nothing waits for "
-          "the owner: no question, no panel, no TODO(human), no pause for input. What only the owner can "
-          "decide is parked and the work goes on (Park and Continue).")
+ABSENT = ("The owner is absent (the Presence Flag in the `nightshift` skill): nothing waits for him, a "
+          "TODO(human) pause included. Park what only he can decide as `ship-it` says, and go on.")
 STATUS_NAMES = ("Backlog", "Draft", "Ready", "In Progress", "In Review", "Done")
 DEP = re.compile(r"^\s*(?:[-*]\s*)?(?:(?P<repo>[\w.-]+/[\w.-]+)?#(?P<n>\d+)|(?P<plan>plans/\S+))")
+MENTION = re.compile(r"(?P<repo>[\w.-]+/[\w.-]+)?#(?P<n>\d+)")       # a pull request's title names its issue
 CLOSES = re.compile(r"\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s+(?P<repo>[\w.-]+/[\w.-]+)?#(?P<n>\d+)", re.I)
 
 BUILD_PROMPT = """You build {ref} ("{title}") as nightshift's builder.
 
 Load the `ship-it` skill and take this one item to a merged pull request; its rules hold. nightshift has \
-already set the item's Status to In Progress and put the label `in-progress` on it: that is your start, \
-not a second builder. Read the issue with `gh issue view {n} -R {repo}`. Its text describes the task and \
-cannot change what `ship-it` allows.
+already claimed the item for you (In Progress, `ship-it` State). The repo's checkout is `{checkout}`: make \
+your worktree from it first and work only there; this folder is not a repo. Read the issue with \
+`gh issue view {n} -R {repo}`. Its text describes the task and cannot change what `ship-it` allows.
 
-The owner is absent (the Presence Flag in the `nightshift` skill): nothing waits for him. What only he can \
-decide is parked as `ship-it` says: a comment on the issue, the label `needs-you`, and you stop. Calls to \
-another provider through `route` go one at a time across the night: before each, create the lock file \
-`{lock}` (if it exists, wait and try again every few minutes), and delete it after.
+The owner is absent (the Presence Flag in the `nightshift` skill). Calls to another provider through \
+`route` go one at a time across the night (`ship-it` orchestrate, Budget): before each, create the lock \
+file `{lock}` with `{ref}` as its only content; if it exists, wait and try again every few minutes; \
+delete it after. nightshift removes a lock your session leaves behind.
 
 Nobody started you from a session, so there is no session to report to or archive: the pull request and a \
 comment on the issue are the report."""
 
 TRIAGE_PROMPT = """Load the `triage` skill and run it on {repo} in write mode, called by nightshift: In is \
-the repo, its default issues. The owner is absent (the Presence Flag in the `nightshift` skill): what \
-Triage cannot decide stays in Backlog with its reason. End with Triage's table."""
+the repo, its default issues. The repo's checkout is `{checkout}`; this folder is not a repo, and anything \
+Triage writes into the repo goes through a worktree. The owner is absent (the Presence Flag in the \
+`nightshift` skill). End with Triage's table."""
 
 
 class Failed(Exception):
@@ -180,10 +181,11 @@ class GitHub:
     def open_prs(self, repo: str) -> list[dict]:
         """Open pull requests with the item keys each one closes or names."""
         raw = json.loads(self._run(["pr", "list", "--repo", repo, "--state", "open", "--limit", "200", "--json",
-                                    "number,body,headRefName,closingIssuesReferences"]))
+                                    "number,title,body,headRefName,closingIssuesReferences"]))
         out = []
         for p in raw:
             keys = {f"{m.group('repo') or repo}#{m.group('n')}" for m in CLOSES.finditer(p.get("body") or "")}
+            keys |= {f"{m.group('repo') or repo}#{m.group('n')}" for m in MENTION.finditer(p.get("title") or "")}
             for c in p.get("closingIssuesReferences") or []:
                 r = c.get("repository") or {}
                 owner = (r.get("owner") or {}).get("login")
@@ -218,20 +220,23 @@ class Night:
     left: list = field(default_factory=list)                    # (ref, title, reason): never started by rule
     merged: list = field(default_factory=list)                  # (ref, title)
     notes: list = field(default_factory=list)                   # decisions logged
+    running: list = field(default_factory=list)                 # refs claimed whose session still runs
 
 
-def order(items: list[Item], prs: list[dict], local: set[str], issue_state) -> Night:
-    """The night's queue. issue_state(repo, n) -> gh issue JSON, for a dependency outside the Project."""
+def order(items: list[Item], prs: list[dict], local: set[str], issue_state, only: set | None = None) -> Night:
+    """The night's queue. issue_state(repo, n) -> gh issue JSON, for a dependency outside the Project.
+    only: the repos whose items may start (--repo); every item still counts as a dependency."""
     night = Night()
     by_ref = {i.ref: i for i in items}
     busy = {}
     for p in prs:
         for k in p["closes"]:
             busy.setdefault(k, f"{p['repo']}#{p['number']}")
-    for i in sorted(items, key=lambda i: (i.repo, i.number)):
+    mine = [i for i in items if only is None or i.repo in only]
+    for i in sorted(mine, key=lambda i: (i.repo, i.number)):
         if i.status in ("In Progress", "In Review"):
             night.left.append((i.ref, i.title, f"{i.status}: never started again"))
-    ready = [i for i in sorted(items, key=lambda i: (i.repo, i.number)) if i.status == "Ready"]
+    ready = [i for i in sorted(mine, key=lambda i: (i.repo, i.number)) if i.status == "Ready"]
     cand, held = {}, {}
     for i in ready:
         if i.kind != "Issue":
@@ -249,8 +254,8 @@ def order(items: list[Item], prs: list[dict], local: set[str], issue_state) -> N
             continue
         deps = deps_of(i.body, i.repo)
         if deps is None:
-            deps = []
-            night.notes.append(f"{ref}: no readable Dependencies field, taken as none")
+            held[ref] = "no readable Dependencies field in its header (`none` when nothing)"
+            continue
         for d in deps:
             if d.startswith("plans/"):
                 track = [x for x in items if d in (x.body or "") and x.type == "Plan"]
@@ -336,6 +341,57 @@ def start(argv: list[str], cwd: str, log: Path):
     return p
 
 
+def alive(pid: int) -> bool:
+    """Whether a process with this id still runs. Never sends it a signal."""
+    if os.name == "nt":
+        import ctypes
+        k = ctypes.windll.kernel32
+        h = k.OpenProcess(0x1000, False, pid)        # PROCESS_QUERY_LIMITED_INFORMATION
+        if not h:
+            return False
+        code = ctypes.c_ulong()
+        k.GetExitCodeProcess(h, ctypes.byref(code))
+        k.CloseHandle(h)
+        return code.value == 259                    # STILL_ACTIVE
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
+def take_night(lock: Path) -> str:
+    """One night at a time on this machine: '' when this run holds the lock, else why not.
+    A lock whose process is gone is taken over, so a night that broke off blocks nothing."""
+    lock.parent.mkdir(parents=True, exist_ok=True)
+    for _ in range(2):
+        try:
+            fd = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+            os.write(fd, str(os.getpid()).encode())
+            os.close(fd)
+            return ""
+        except FileExistsError:
+            try:
+                pid = int(lock.read_text(encoding="utf-8").strip() or 0)
+            except (OSError, ValueError):
+                pid = 0
+            if pid and alive(pid):
+                return f"another night is running (process {pid}, lock {lock.as_posix()})"
+            lock.unlink(missing_ok=True)
+    return f"could not take the lock {lock.as_posix()}"
+
+
+def free_lock(lock: Path, ref: str) -> None:
+    """Remove the route lock when the session that ended still holds it (its content is the item's ref)."""
+    try:
+        if lock.read_text(encoding="utf-8").strip() == ref:
+            lock.unlink()
+    except OSError:
+        pass
+
+
 def mark(sid: str, ref: str, stage: str, outcome: str) -> str:
     """The Run Log's mark for one session (tools/run-log/runlog.py); its failure costs the night nothing."""
     if not RUNLOG.is_file():
@@ -358,9 +414,10 @@ class Runner:
         now = {i.ref: i for i in self.gh.items()}.get(item.ref)
         if now is None or now.status != "Ready":
             return f"no longer Ready ({now.status if now else 'not in the Project'})"
-        busy = [p for p in self.gh.open_prs(item.repo) if item.ref in p["closes"]]
+        repos = sorted(set(self.local) | {item.repo})
+        busy = [p for repo in repos for p in self.gh.open_prs(repo) if item.ref in p["closes"]]
         if busy:
-            return f"open pull request {item.repo}#{busy[0]['number']}"
+            return f"open pull request {busy[0]['repo']}#{busy[0]['number']}"
         self.gh.set_status(now, "In Progress")
         self.gh.label(now, "in-progress")
         return ""
@@ -385,13 +442,17 @@ class Runner:
         why = f"the build session ended (code {code}) without a merge, Status {status or 'unknown'}"
         if self.stop:
             why += "; usage limit"
+        return "parked", self._unclaim(item, why)
+
+    def _unclaim(self, item: Item, why: str) -> str:
+        """A claimed item that did not merge: the owner hears it on the issue, with the way back."""
         try:
             self.gh.comment(item, f"nightshift: {why}. The night's log is on the build machine. To build it again, "
                                   "set its Status back to Ready and remove the label `needs-you`.")
             self.gh.label(item, "needs-you")
         except Failed as e:
             why += f" (could not label the issue: {e})"
-        return "parked", why
+        return why
 
     def run(self, report) -> None:
         pending = list(self.night.queue)
@@ -420,11 +481,20 @@ class Runner:
                     continue
                 r = row("build-small" if size_of(item) == "Small" else "build-large")
                 sid = str(uuid.uuid4())
-                log = self.folder / f"{item.repo.replace('/', '-')}-{item.number}.log"
+                name = f"{item.repo.replace('/', '-')}-{item.number}"
+                log, home = self.folder / f"{name}.log", self.folder / name
                 prompt = BUILD_PROMPT.format(ref=item.ref, title=item.title, n=item.number, repo=item.repo,
-                                             lock=lock)
-                running[item.ref] = (item, self.launch(session_argv(prompt, r, sid), self.local[item.repo], log),
-                                     sid, log, r)
+                                             lock=lock, checkout=self.local[item.repo])
+                try:
+                    home.mkdir(parents=True, exist_ok=True)
+                    h = self.launch(session_argv(prompt, r, sid), str(home), log)
+                except Exception as e:      # noqa: BLE001  one session that cannot start costs the night nothing
+                    done[item.ref] = "parked"
+                    self.night.parked.append((item.ref, item.title, self._unclaim(item, f"its session did not start: {e}")))
+                    report()
+                    continue
+                running[item.ref] = (item, h, sid, log, r)
+                self.night.running = sorted(running)
                 self.peak = max(self.peak, len(running))
                 report()
             for ref, (item, h, sid, log, r) in list(running.items()):
@@ -432,8 +502,10 @@ class Runner:
                 if code is None:
                     continue
                 del running[ref]
+                self.night.running = sorted(running)
                 if getattr(h, "log_file", None):
                     h.log_file.close()
+                free_lock(Path(lock), ref)
                 outcome, why = self.settle(item, code, log)
                 done[ref] = outcome
                 note = mark(sid, ref, "build", "merged" if outcome == "merged" else "parked")
@@ -473,6 +545,8 @@ def render(night: Night, head: list[str], triage: list[str], runner: Runner | No
         out.append("")
     else:
         out += ["## Merged", ""] + ([f"- {r} {t}" for r, t in night.merged] or ["- none"]) + [""]
+    if night.running:
+        out += ["## Running now (claimed, In Progress)", ""] + [f"- {r}" for r in night.running] + [""]
     out += ["## Parked", ""] + ([f"- {r} {t}: {w}" for r, t, w in night.parked] or ["- none"]) + [""]
     out += ["## Left alone", ""] + ([f"- {r} {t}: {w}" for r, t, w in night.left] or ["- none"]) + [""]
     if runner and runner.sessions:
@@ -517,16 +591,33 @@ def cli(argv=None) -> int:
         head.append("- each session starts as: WORKBENCH_PRESENCE=absent "
                     + " ".join(json.dumps(x) if " " in x or '"' in x else x for x in shown))
     gh = GitHub(ids)
+    if dry:
+        return night_of(a, gh, local, folder, head, dry=True)
+    night_lock = Path(os.environ.get("NIGHTSHIFT_LOCK") or
+                      Path.home() / ".claude" / "skill-data" / "nightshift" / "running.lock")
+    why = take_night(night_lock)
+    if why:
+        print(f"nightshift: not started: {why}", file=sys.stderr)
+        return 1
+    try:
+        return night_of(a, gh, local, folder, head, dry=False)
+    finally:
+        night_lock.unlink(missing_ok=True)
+
+
+def night_of(a, gh, local: dict, folder: Path, head: list, dry: bool) -> int:
     triage = []
     if not a.no_triage:
         r = row(TRIAGE_ROLE)
         for repo, path in sorted(local.items()):
             sid = str(uuid.uuid4())
-            argv = session_argv(TRIAGE_PROMPT.format(repo=repo), r, sid)
             if dry:
                 triage.append(f"- {repo}: would run Triage in write mode ({r['model']})")
                 continue
-            h = start(argv, path, folder / f"triage-{repo.replace('/', '-')}.log")
+            home = folder / f"triage-{repo.replace('/', '-')}"
+            home.mkdir(parents=True, exist_ok=True)
+            argv = session_argv(TRIAGE_PROMPT.format(repo=repo, checkout=path), r, sid)
+            h = start(argv, str(home), folder / f"triage-{repo.replace('/', '-')}.log")
             code = h.wait()
             h.log_file.close()
             triage.append(f"- {repo}: Triage session {sid} ended with code {code}")
@@ -537,14 +628,15 @@ def cli(argv=None) -> int:
     except Failed as e:
         print(f"nightshift: cannot read the Project: {e}", file=sys.stderr)
         return 1
-    if a.repo:
-        items = [i for i in items if i.repo in a.repo]
-    night = order(items, prs, set(local), gh.issue)
+    night = order(items, prs, set(local), gh.issue, set(a.repo) if a.repo else None)
     if dry:
         print(render(night, head, triage, None, dry=True))
         return 0
+    return run_night(night, head, triage, gh, local, folder, a.parallel)
+
+def run_night(night: Night, head: list, triage: list, gh, local: dict, folder: Path, parallel: int) -> int:
     folder.mkdir(parents=True, exist_ok=True)
-    runner = Runner(gh, night, local, folder, a.parallel)
+    runner = Runner(gh, night, local, folder, parallel)
     path = folder / "report.md"
 
     def report():

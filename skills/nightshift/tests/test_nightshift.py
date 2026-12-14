@@ -85,10 +85,17 @@ class Order(unittest.TestCase):
         lost = ns.order([item(1, deps="plans/y.md")], [], {A}, closed())
         self.assertIn("cannot find the tracking issue", lost.parked[0][2])
 
-    def test_missing_dependencies_field_is_logged(self):
-        night = ns.order([item(1, body_="no header")], [], {A}, closed())
-        self.assertEqual([i.number for i in night.queue], [1])
-        self.assertIn("taken as none", night.notes[0])
+    def test_missing_dependencies_field_is_parked(self):
+        night = ns.order([item(1, body_="no header"), item(2, deps="#1")], [], {A}, closed())
+        self.assertEqual(night.queue, [])
+        parked = {r: w for r, _, w in night.parked}
+        self.assertIn("no readable Dependencies", parked["o/a#1"])
+        self.assertEqual(parked["o/a#2"], "depends on o/a#1, which is parked")
+
+    def test_only_some_repos_keeps_the_others_as_dependencies(self):
+        items = [item(1, deps="o/b#2"), item(2, repo=B, status="Done"), item(3, repo=B)]
+        night = ns.order(items, [], {A, B}, closed("OPEN", None), only={A})
+        self.assertEqual([i.ref for i in night.queue], ["o/a#1"])
 
 
 class FakeGh:
@@ -156,6 +163,8 @@ class Run(unittest.TestCase):
             ref = f"{A}#{n}"
             self.started.append((n, argv))
             self.assertEqual(gh.items_[ref].status, "In Progress", "claimed before the start")
+            for d in night.after.get(ref, ()):
+                self.assertEqual(gh.items_[d].status, "Done", f"{ref} started before {d} merged")
             live[0] += 1
             self.peak_seen = max(self.peak_seen, live[0])
             if log_text:
@@ -183,7 +192,7 @@ class Run(unittest.TestCase):
 
     def test_sequential_by_default_and_dependency_waits_for_merge(self):
         items = [item(1, deps="#2"), item(2), item(3)]
-        _, night, _ = self.night(items, {1: "merged", 2: "merged", 3: "merged"}, parallel=3)
+        _, night, _ = self.night(items, {1: "merged", 2: "merged", 3: "merged"}, parallel=3, polls=4)
         order = [n for n, _ in self.started]
         self.assertLess(order.index(2), order.index(1))
         self.assertEqual(sorted(r for r, _ in night.merged), ["o/a#1", "o/a#2", "o/a#3"])
@@ -230,6 +239,83 @@ class Run(unittest.TestCase):
         ns.row = lambda role: seen.append(role) or dict(self.row, role=role)
         self.night([item(1, size="Large"), item(2)], {1: "merged", 2: "merged"})
         self.assertEqual(seen, ["build-large", "build-small"])
+
+
+class Guards(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.folder = Path(self.tmp.name)
+        self._row, ns.row = ns.row, lambda role: {"role": role, "model": "m", "effort": "medium"}
+        self._mark, ns.mark = ns.mark, lambda *a: ""
+
+    def tearDown(self):
+        ns.row, ns.mark = self._row, self._mark
+        self.tmp.cleanup()
+
+    def test_a_session_that_cannot_start_is_parked_and_the_night_goes_on(self):
+        gh = FakeGh([item(1), item(2)])
+        night = ns.order(gh.items(), [], {A}, gh.issue)
+        started = []
+
+        def launch(argv, cwd, log):
+            if log.stem.endswith("-1"):
+                raise OSError("checkout moved")
+            started.append(cwd)
+            gh.closed.add("o/a#2")
+            return Handle(1, 0, lambda: None)
+        ns.Runner(gh, night, {A: "C:/checkout"}, self.folder, 1, launch=launch, wait=0).run(lambda: None)
+        parked = {r: w for r, _, w in night.parked}
+        self.assertIn("its session did not start: checkout moved", parked["o/a#1"])
+        self.assertIn("needs-you", gh.labels["o/a#1"])
+        self.assertEqual([r for r, _ in night.merged], ["o/a#2"])
+        self.assertNotEqual(Path(started[0]).resolve(), Path("C:/checkout").resolve(),
+                            "a session starts outside the live checkout")
+
+    def test_claim_sees_a_pull_request_in_the_other_repo(self):
+        gh = FakeGh([item(1)])
+        night = ns.order(gh.items(), [], {A, B}, gh.issue)
+        gh.prs.append({"number": 4, "repo": B, "closes": {"o/a#1"}})
+        ns.Runner(gh, night, {A: ".", B: "."}, self.folder, 1, launch=lambda *a: 1 / 0, wait=0).run(lambda: None)
+        self.assertEqual(night.left[0][2], "not started: open pull request o/b#4")
+
+    def test_route_lock_left_by_a_session_is_freed(self):
+        gh = FakeGh([item(1), item(2)])
+        night = ns.order(gh.items(), [], {A}, gh.issue)
+        lock = self.folder / "route.lock"
+
+        def launch(argv, cwd, log):
+            n = log.stem.rsplit("-", 1)[1]
+            if n == "1":
+                lock.write_text("o/a#1", encoding="utf-8")
+            else:
+                self.assertFalse(lock.exists(), "the lock of a finished session is gone")
+            return Handle(1, 0, lambda: None)
+        ns.Runner(gh, night, {A: "."}, self.folder, 1, launch=launch, wait=0).run(lambda: None)
+        self.assertFalse(lock.exists())
+
+    def test_running_items_are_in_the_report(self):
+        gh = FakeGh([item(1)])
+        night = ns.order(gh.items(), [], {A}, gh.issue)
+        seen = []
+        runner = ns.Runner(gh, night, {A: "."}, self.folder, 1, launch=lambda *a: Handle(2, 0, lambda: None), wait=0)
+        runner.run(lambda: seen.append(ns.render(night, [], [], runner, dry=False)))
+        self.assertIn("## Running now (claimed, In Progress)\n\n- o/a#1", seen[0])
+        self.assertNotIn("Running now", seen[-1])
+
+    def test_title_mention_counts_as_open_pull_request(self):
+        class G(ns.GitHub):
+            def _run(self, args):
+                return json.dumps([{"number": 5, "title": "Fix the export (#18)", "body": "", "headRefName": "x",
+                                    "closingIssuesReferences": []}])
+        self.assertEqual(G({})._run([]) and G({}).open_prs(A)[0]["closes"], {"o/a#18"})
+
+    def test_one_night_at_a_time(self):
+        lock = self.folder / "running.lock"
+        self.assertEqual(ns.take_night(lock), "")
+        self.assertIn("another night is running", ns.take_night(lock))
+        lock.write_text("999999", encoding="utf-8")      # a night that broke off: no such process
+        self.assertEqual(ns.take_night(lock), "")
+        self.assertEqual(lock.read_text(), str(os.getpid()))
 
 
 class Absent(unittest.TestCase):

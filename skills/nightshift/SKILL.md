@@ -14,8 +14,8 @@ Its input and output, and every step it takes, are in the contract at the top of
 ## Start it
 
 - Look first: `python nightshift.py plan`. It prints the night as it would run, the queue in start order, what it would park and why, and the command each session gets. It starts nothing and writes nothing.
-- Run it headless: `python nightshift.py run`, from a terminal or a scheduled task, never from inside a session that waits on it. Its report is `report.md` in the night's folder, rewritten after every item, so a night that breaks off still leaves one.
-- `--parallel N` sets how many `ship-it` sessions run at once. The default is 1: the concurrency limit is not measured yet (the board: measure first, when the machine starts to struggle). The report shows the peak, so a night with `--parallel 2` is that measurement.
+- Run it headless: `python nightshift.py run`, from a terminal or a scheduled task, never from inside a session that waits on it. Its report is `report.md` in the night's folder, rewritten after every start and every end, so a night that breaks off still leaves one, with the items it had claimed and was still running. One night runs at a time on a machine: a second `run` while one is running stops at once.
+- `--parallel N` sets how many `ship-it` sessions run at once. The default is 1: the concurrency limit is not measured yet (the board: measure first, when the machine starts to struggle). The report shows the peak, how many ran at once; whether the machine stayed usable at that peak is the owner's to say, so a night with `--parallel 2` and his word on it is that measurement.
 
 ## The Presence Flag
 
@@ -31,11 +31,11 @@ Absent switches off everything that waits for the owner: no question, no panel, 
 ## What nightshift parks, and what it leaves alone
 
 - **Left alone, never started:** an item already In Progress or In Review, an item with an open pull request (one that closes or names it), an item that is not an issue. A second night started while an item is In Progress does not start it again; the claim right before each start reads the Project again.
-- **Parked before the start:** a dependency that is neither Done nor in tonight's queue, a dependency closed as not planned, a cycle, a repo with no checkout on this machine, and everything that depends on a parked item.
-- **Parked after its session:** an item whose session ended without a merge. If `ship-it` parked it, its reason is on the issue; otherwise nightshift comments, adds `needs-you` and leaves the Status as it is. To build it again, the owner sets it back to Ready and removes `needs-you`.
+- **Parked before the start:** a header without a readable Dependencies field (`none` when nothing), a dependency that is neither Done nor in tonight's queue, a dependency closed as not planned, a cycle, a repo with no checkout on this machine, and everything that depends on a parked item.
+- **Parked after its claim:** an item whose session did not start, or ended without a merge. If `ship-it` parked it, its reason is on the issue; otherwise nightshift comments, adds `needs-you` and leaves the Status as it is. To build it again, the owner sets it back to Ready and removes `needs-you`.
 - **Stopped:** a session that hit a usage limit stops new starts; the rest of the queue is parked with that reason.
 
-Decisions nightshift takes itself are logged in the report (Decide and Log): an item without a readable Dependencies field is taken as having none; Triage runs on the map's default row, with the pick and why in the report.
+Decisions nightshift takes itself are logged in the report (Decide and Log): Triage runs on the map's default row, with the pick and why. Each session starts in its own empty folder in the night's folder, never in a repo's checkout: it makes its worktree from the checkout its prompt names (Isolation).
 
 ## Not built yet
 

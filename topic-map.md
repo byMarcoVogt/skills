@@ -21,5 +21,7 @@ Each topic with the one file that owns it, and the slice that owns the row while
 | Nightshift contract | `nightshift/SKILL.md` (planned) | A4 |
 | Run Log fields, helper contract | `tools/run-log/runlog.py` (contract at the top) | A5 |
 | Rule log, rule lifecycle | `retro` skill (planned) | A6 |
+| Repo layout (`skills/<name>/` here, flat `<name>/` in the private repo), and how the pipeline reads both | `.github/pipeline/rules.py` (`skill_dir`), described in `.github/pipeline/README.md` | B1 |
+| Plugin manifest and marketplace (what installs from the Workbench) | `.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json` | B1 |
 | Snippet proposal | a plan in the owner's private repo (planned) | B5 |
 | Eval proposal | a plan in the owner's private repo (planned) | B4 |

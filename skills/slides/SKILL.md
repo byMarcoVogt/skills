@@ -3,7 +3,7 @@ name: slides
 description: Builds a presentation as a deck in Claude Slides, in the user's design system, and measures every changed slide before the user sees it. Optionally sketches the storyline first as ghost decks. Use when the user wants slides, a deck or a presentation built or revised, or a ghost deck or storyline for one.
 argument-hint: "[topic or brief]"
 metadata:
-  version: "1.0.1"
+  version: "1.1.0"
   benchmark: "3992 bytes"
 ---
 

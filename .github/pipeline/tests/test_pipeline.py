@@ -378,6 +378,76 @@ class EffortScaling(unittest.TestCase):
         self.assertFalse(rules.check_evidence(found, True, None, rules.review_reason(self.SKILL, self.SMALL))[0])
 
 
+MAP = """# Model map
+
+| Role | Does | Use | Effort | If unavailable |
+|---|---|---|---|---|
+| review | Reads the diff | gpt-6.2-sol | medium | opus-5.5 medium, not the builder |
+| qa | Runs it | opus-5.5 | medium | sonnet-5.5 medium |
+| (default) | Anything else | orchestrator picks among the rows above | medium | park, tell Marco |
+"""
+
+
+class SteeringFiles(unittest.TestCase):
+    """Issue 66: the root files that steer every agent need evidence by their declared row, and a model map change
+    to who fills a role is one-way by its content."""
+    SMALL = "Size: Small\nDoor: two-way\n"
+
+    def evidence(self, paths, body, roles, *kinds):
+        found = rules.find_evidence([ev(k) for k in kinds], SHA, "owner")
+        needed = bool(rules.steering_files(paths)) or bool(roles)
+        return rules.check_evidence(found, needed, None, rules.review_reason(paths, body, roles))
+
+    def test_each_steering_file_needs_evidence(self):
+        for path in ("model-map.md", "AGENTS.md", "PRINCIPLES.md", "topic-map.md", "process/header.md"):
+            self.assertEqual(rules.steering_files([path]), [path])
+            ok, text = self.evidence([path], self.SMALL, [])
+            self.assertFalse(ok, path)                              # the case it must refuse: no evidence at all
+            self.assertTrue(self.evidence([path], self.SMALL, [], "qa")[0], path)
+            self.assertFalse(self.evidence([path], "", [], "qa")[0], path)      # no declaration: the Large row
+            self.assertTrue(self.evidence([path], "", [], "review", "qa")[0], path)
+
+    def test_other_root_files_and_nested_names_are_not_steering(self):
+        self.assertEqual(rules.steering_files(["README.md", "CLAUDE.md", "skills/demo/AGENTS.md", "docs/model-map.md",
+                                               "processes/x.md"]), [])
+
+    def test_model_roles_reads_use_and_if_unavailable(self):
+        roles = rules.model_roles(MAP)
+        self.assertEqual(roles["review"], ("gpt-6.2-sol", "opus-5.5 medium, not the builder"))
+        self.assertEqual(set(roles), {"review", "qa", "(default)"})
+
+    def test_a_change_to_use_or_if_unavailable_is_a_role_change(self):
+        self.assertEqual(rules.role_changes(MAP, MAP.replace("| gpt-6.2-sol |", "| opus-5.5 |")), ["review"])
+        self.assertEqual(rules.role_changes(MAP, MAP.replace("sonnet-5.5 medium |", "haiku-5 medium |")), ["qa"])
+        added = MAP + "| bulk-read | Reads many files | sonnet-5.5 | medium | opus-5.5 medium |\n"
+        self.assertEqual(rules.role_changes(MAP, added), ["bulk-read"])
+        self.assertEqual(rules.role_changes(added, MAP), ["bulk-read"])
+
+    def test_wording_effort_and_spacing_are_not_role_changes(self):
+        self.assertEqual(rules.role_changes(MAP, MAP.replace("Reads the diff", "Reads the diff and the criteria")), [])
+        self.assertEqual(rules.role_changes(MAP, MAP.replace("| opus-5.5 | medium |", "| opus-5.5 | high |")), [])
+        self.assertEqual(rules.role_changes(MAP, MAP.replace("| gpt-6.2-sol |", "|  GPT-6.2-sol  |")), [])
+        self.assertEqual(rules.role_changes(MAP, MAP + "\nA new paragraph.\n"), [])
+
+    def test_a_broken_or_removed_table_changes_every_role(self):
+        self.assertEqual(rules.role_changes(MAP, MAP.replace("If unavailable", "Fallback")), ["(default)", "qa", "review"])
+        self.assertEqual(rules.role_changes(MAP, None), ["(default)", "qa", "review"])
+
+    def test_a_role_change_needs_a_review_whatever_it_declares(self):
+        roles = rules.role_changes(MAP, MAP.replace("| gpt-6.2-sol |", "| opus-5.5 |"))
+        ok, text = self.evidence(["model-map.md"], self.SMALL, roles, "qa")
+        self.assertFalse(ok)                                        # the case it must refuse: Small two-way, qa only
+        self.assertIn("one-way by its content", text)
+        self.assertTrue(self.evidence(["model-map.md"], self.SMALL, roles, "review", "qa")[0])
+
+    def test_an_undo_with_a_role_change_still_needs_evidence(self):
+        roles = ["review"]
+        found = rules.find_evidence([ev("qa")], SHA, "owner")
+        self.assertFalse(rules.check_evidence(found, True, "demo--v1.0.0",
+                                              rules.review_reason(["demo/SKILL.md", "model-map.md"], self.SMALL, roles),
+                                              True)[0])
+
+
 class Undo(unittest.TestCase):
     def test_previous_release(self):
         tags = ["demo--v1.0.0", "demo--v1.1.0", "demo--v1.2.0", "other--v9.0.0", "demo--v2.0"]

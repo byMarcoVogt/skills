@@ -19,6 +19,12 @@ EVIDENCE_KINDS = ("review", "qa")
 # asks for a qa report that passed or for a reason why qa was left out ('skipped'). A 'fail' blocks in both.
 RESULTS = {"review": ("done", "pass", "fail"), "qa": ("pass", "skipped", "fail")}
 PROTECTED = (".github/",)            # the checks that judge a PR, the guards and shared CI: one-way by their paths
+# The root files that steer every agent: a change to one needs evidence like a skill change, by the row its Size
+# and Door declare. The model map decides who checks, so a change to who fills a role is one-way by its content.
+MODEL_MAP = "model-map.md"
+STEERING_FILES = (MODEL_MAP, "AGENTS.md", "PRINCIPLES.md", "topic-map.md")
+STEERING_DIRS = ("process/",)
+ROLE_CELLS = ("use", "if unavailable")   # the model map's columns that say which model fills a role
 # Effort scaling (its table lives in ship-it/SKILL.md): a pull request declares its Size and its door in its body,
 # one line each, "Size: Small" and "Door: two-way". The gate trusts that declaration only for paths it does not
 # decide itself: a change under PROTECTED is one-way whatever the body says.
@@ -128,6 +134,35 @@ def protected_files(paths: list[str]) -> list[str]:
     return [p for p in paths if p.startswith(PROTECTED)]
 
 
+def steering_files(paths: list[str]) -> list[str]:
+    return [p for p in paths if p in STEERING_FILES or p.startswith(STEERING_DIRS)]
+
+
+def model_roles(text: str | None) -> dict[str, tuple[str, ...]]:
+    """{role: (Use, If unavailable)} from the model map's table, cells lower-cased with spaces collapsed. A map
+    with no such table reads as no roles, so a PR that breaks or drops the table changes every role."""
+    roles, cols = {}, None
+    for line in (text or "").splitlines():
+        if not line.strip().startswith("|"):
+            cols = None
+            continue
+        cells = [" ".join(c.split()).lower() for c in re.split(r"(?<!\\)\|", line.strip().strip("|"))]
+        if cols is None:
+            if "role" in cells and all(c in cells for c in ROLE_CELLS):
+                cols = [cells.index("role")] + [cells.index(c) for c in ROLE_CELLS]
+            continue
+        if len(cells) > max(cols) and not set("".join(cells)) <= set("-: "):
+            roles[cells[cols[0]].strip("`* ")] = tuple(cells[i] for i in cols[1:])
+    return roles
+
+
+def role_changes(base: str | None, head: str | None) -> list[str]:
+    """The roles whose Use or If unavailable cell differs between two versions of the model map, added or removed
+    roles included."""
+    old, new = model_roles(base), model_roles(head)
+    return sorted(r for r in set(old) | set(new) if old.get(r) != new.get(r))
+
+
 def small_two_way(body: str | None) -> bool:
     """True only when the body declares Size Small and Door two-way, and nothing else. No declaration, or two that
     disagree, counts as Large and one-way: the strict row."""
@@ -137,11 +172,15 @@ def small_two_way(body: str | None) -> bool:
     return sizes == {"small"} and doors == {"two-way"}
 
 
-def review_reason(paths: list[str], body: str | None) -> str | None:
-    """Why this PR needs a review entry, or None when its QA entry is enough (Small, two-way, no one-way path)."""
+def review_reason(paths: list[str], body: str | None, roles: list[str] = ()) -> str | None:
+    """Why this PR needs a review entry, or None when its QA entry is enough (Small, two-way, no one-way path, no
+    change to who fills a role). roles: the roles the PR changes in the model map (see role_changes)."""
     hit = protected_files(paths)
     if hit:
         return f"{hit[0]} is under .github/, which is one-way by its path whatever size the PR declares"
+    if roles:
+        return (f"{MODEL_MAP} changes who fills the role {roles[0]}, which is one-way by its content whatever "
+                "the PR declares")
     if not small_two_way(body):
         return "the PR does not declare 'Size: Small' and 'Door: two-way', so it takes the Large row"
     return None
@@ -223,7 +262,7 @@ def check_evidence(found: dict[str, str], needed: bool, undo_of: str | None = No
     if undo_of and not one_way_paths:
         return True, f"Undo: the files equal the released {undo_of}"
     if not needed:
-        return True, "No skill or pipeline file changed, so no evidence is needed"
+        return True, "No skill, pipeline or steering file changed, so no evidence is needed"
     failed = [k for k in EVIDENCE_KINDS if found.get(k) == "fail"]
     if failed:
         return False, "Evidence says fail: " + ", ".join(failed)

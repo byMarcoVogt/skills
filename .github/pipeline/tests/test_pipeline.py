@@ -360,6 +360,17 @@ class EffortScaling(unittest.TestCase):
         self.assertTrue(rules.small_two_way("Intro\n  size: small \n door:  Two-Way\nmore"))
         self.assertFalse(rules.small_two_way("Size: Smaller\nDoor: two-way"))
 
+    def test_a_value_has_to_end_its_line(self):
+        for body in ("Size: Small or Large\nDoor: two-way", "Size: Small\nDoor: two-way, pending confirmation"):
+            self.assertFalse(rules.small_two_way(body), body)
+        self.assertTrue(rules.small_two_way("Size: Small.\r\nDoor: two-way\r\n"))
+
+    def test_an_undo_with_a_github_change_still_needs_evidence(self):
+        paths = self.SKILL + [".github/workflows/gate.yml"]
+        found = rules.find_evidence([ev("qa")], SHA, "owner")
+        self.assertFalse(rules.check_evidence(found, True, "demo--v1.0.0", rules.review_reason(paths, self.SMALL), True)[0])
+        self.assertTrue(rules.check_evidence({}, True, "demo--v1.0.0", rules.review_reason(self.SKILL, ""), False)[0])
+
     def test_a_failed_review_blocks_even_when_none_is_needed(self):
         found = rules.find_evidence([ev("review", result="fail"), ev("qa")], SHA, "owner")
         self.assertFalse(rules.check_evidence(found, True, None, rules.review_reason(self.SKILL, self.SMALL))[0])

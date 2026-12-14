@@ -74,7 +74,8 @@ def evaluate_pr(repo: str, number: int) -> tuple[str, dict]:
         "pipeline/title": rules.check_title(title),
         "pipeline/version": rules.check_version(title, skills),
         "pipeline/evidence": rules.check_evidence(found, needed, _undo_of(repo, title, head, skills),
-                                                  rules.review_reason(paths, pr.get("body"))),
+                                                  rules.review_reason(paths, pr.get("body")),
+                                                  bool(rules.protected_files(paths))),
         "pipeline/protected-files": rules.check_protected(paths),
     }
 

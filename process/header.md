@@ -12,7 +12,7 @@ Four fields, always all four, in this order.
 |---|---|---|---|
 | Intent | `intent` | One sentence: what should be achieved, and why if it is not obvious. | Triage; whoever checks the pull request |
 | Acceptance Criteria | `acceptance_criteria` | How you know it is done. Each criterion is binary: a check and the result expected, or for a bug the reproduction that fails before and passes after. Fixed before the build; changing one takes an amendment with a reason. | static and dynamic verification of the pull request; its summary |
-| Size | `size` | `Small` or `Large`. Small when Intent and Acceptance Criteria fit in two sentences, else Large. Marco can overrule. | effort scaling in `ship-it` |
+| Size | `size` | `Small` or `Large`. Small when Intent and Acceptance Criteria fit in two sentences, else Large. Counted, not judged by feel: each criterion is at least one sentence, so Small means one Intent and one criterion. Marco can overrule. | effort scaling in `ship-it` |
 | Dependencies | `dependencies` | What must be done first: issues as `owner/repo#N`, plans as their path in `plans/`. `none` when nothing. | nightshift, for order and batching |
 
 The field name is what a person reads (the issue form's label). The key is what a file or a script reads (the frontmatter key, the issue form's `id`).

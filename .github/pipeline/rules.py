@@ -22,8 +22,9 @@ PROTECTED = (".github/",)            # the checks that judge a PR, the guards an
 # Effort scaling (its table lives in ship-it/SKILL.md): a pull request declares its Size and its door in its body,
 # one line each, "Size: Small" and "Door: two-way". The gate trusts that declaration only for paths it does not
 # decide itself: a change under PROTECTED is one-way whatever the body says.
-SIZE = re.compile(r"^[ \t]*Size:[ \t]*(Small|Large)\b", re.I | re.M)
-DOOR = re.compile(r"^[ \t]*Door:[ \t]*(one-way|two-way)\b", re.I | re.M)
+# The value has to end its line, so "Size: Small or Large" or "Door: two-way, pending" is no declaration.
+SIZE = re.compile(r"^[ \t]*Size:[ \t]*(Small|Large)[ \t]*\.?[ \t]*\r?$", re.I | re.M)
+DOOR = re.compile(r"^[ \t]*Door:[ \t]*(one-way|two-way)[ \t]*\.?[ \t]*\r?$", re.I | re.M)
 BUMP = {"fix": 2, "feat": 1, "feat!": 0}   # which part of MAJOR.MINOR.PATCH goes up
 
 
@@ -118,7 +119,7 @@ def review_reason(paths: list[str], body: str | None) -> str | None:
     if hit:
         return f"{hit[0]} is under .github/, which is one-way by its path whatever size the PR declares"
     if not small_two_way(body):
-        return "the PR does not declare 'Size: Small' and 'Door: two-way', so it takes the Large, one-way row"
+        return "the PR does not declare 'Size: Small' and 'Door: two-way', so it takes the Large row"
     return None
 
 
@@ -192,9 +193,10 @@ def find_evidence(comments: list[dict], head_sha: str, owner: str, content: str 
 
 
 def check_evidence(found: dict[str, str], needed: bool, undo_of: str | None = None,
-                   review: str | None = "no Small, two-way declaration") -> tuple[bool, str]:
-    """review is why a review entry is needed (see review_reason), or None when the QA entry is enough."""
-    if undo_of:
+                   review: str | None = "no Small, two-way declaration", one_way_paths: bool = False) -> tuple[bool, str]:
+    """review is why a review entry is needed (see review_reason), or None when the QA entry is enough.
+    An undo passes without evidence, but not when the PR also changes a one-way path."""
+    if undo_of and not one_way_paths:
         return True, f"Undo: the files equal the released {undo_of}"
     if not needed:
         return True, "No skill or pipeline file changed, so no evidence is needed"

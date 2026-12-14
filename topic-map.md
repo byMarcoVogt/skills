@@ -1,6 +1,6 @@
 # Topic map
 
-Each topic with the one file that owns it, and the slice that owns the row while the Workbench roadmap is built. A topic already here is changed in its file and pointed to from elsewhere; a new topic adds a row. Paths are in this repo unless marked otherwise. A path marked planned does not exist yet; the owner who creates it corrects the row.
+Each topic with the one file that owns it, and the slice that owns the row while the Workbench roadmap is built. A topic already here is changed in its file and pointed to from elsewhere; a new topic adds a row. Paths are in this repo unless marked otherwise; `ship-it` lives in the owner's private repo until it moves here (phase B1). A path marked planned does not exist yet; the owner who creates it corrects the row.
 
 | Topic | Owning file | Owner |
 |---|---|---|

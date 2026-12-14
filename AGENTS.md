@@ -9,7 +9,7 @@ Public Agent Skills for Claude Code and Codex, and the pipeline that ships them.
 ## Repo facts
 
 - Each skill is a top-level folder with a `SKILL.md`, its own `README.md` and a version in `metadata.version`.
-- `.github/pipeline/` holds the merge pipeline (Python 3, standard library): `gate.py`, `evidence.py`, `merge.py`, `bump.py`, `undo.py`, the command guard `git_guard.py` and its tests. `.github/workflows/` runs the gate and the release; another repo calls these workflows at `@main`, so a change here changes it too.
+- `.github/pipeline/` holds the merge pipeline (Python 3, standard library), among others `gate.py`, `evidence.py`, `merge.py`, `bump.py`, `undo.py`, the command guard `git_guard.py`, and its tests. `.github/workflows/` runs the gate and the release; another repo calls these workflows at `@main`, so a change here changes it too.
 - Tests: `python -m unittest discover -s .github/pipeline/tests`.
 - Changes ship through the `ship-it` skill; its `checks.md` lists every check that can stop a pull request.
 - Public repo: no private data (names, contact details, transcripts, machine-local paths beyond the pipeline's own defaults).

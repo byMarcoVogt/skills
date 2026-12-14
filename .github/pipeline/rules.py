@@ -18,7 +18,12 @@ EVIDENCE_KINDS = ("review", "qa")
 # What each kind may say. The gate records that a review took place ('done'; a legacy 'pass' counts the same) and
 # asks for a qa report that passed or for a reason why qa was left out ('skipped'). A 'fail' blocks in both.
 RESULTS = {"review": ("done", "pass", "fail"), "qa": ("pass", "skipped", "fail")}
-PROTECTED = (".github/",)            # the checks that judge a PR
+PROTECTED = (".github/",)            # the checks that judge a PR, the guards and shared CI: one-way by their paths
+# Effort scaling (its table lives in ship-it/SKILL.md): a pull request declares its Size and its door in its body,
+# one line each, "Size: Small" and "Door: two-way". The gate trusts that declaration only for paths it does not
+# decide itself: a change under PROTECTED is one-way whatever the body says.
+SIZE = re.compile(r"^[ \t]*Size:[ \t]*(Small|Large)\b", re.I | re.M)
+DOOR = re.compile(r"^[ \t]*Door:[ \t]*(one-way|two-way)\b", re.I | re.M)
 BUMP = {"fix": 2, "feat": 1, "feat!": 0}   # which part of MAJOR.MINOR.PATCH goes up
 
 
@@ -99,6 +104,24 @@ def protected_files(paths: list[str]) -> list[str]:
     return [p for p in paths if p.startswith(PROTECTED)]
 
 
+def small_two_way(body: str | None) -> bool:
+    """True only when the body declares Size Small and Door two-way, and nothing else. No declaration, or two that
+    disagree, counts as Large and one-way: the strict row."""
+    sizes = {m.lower() for m in SIZE.findall(body or "")}
+    doors = {m.lower() for m in DOOR.findall(body or "")}
+    return sizes == {"small"} and doors == {"two-way"}
+
+
+def review_reason(paths: list[str], body: str | None) -> str | None:
+    """Why this PR needs a review entry, or None when its QA entry is enough (Small, two-way, no one-way path)."""
+    hit = protected_files(paths)
+    if hit:
+        return f"{hit[0]} is under .github/, which is one-way by its path whatever size the PR declares"
+    if not small_two_way(body):
+        return "the PR does not declare 'Size: Small' and 'Door: two-way', so it takes the Large, one-way row"
+    return None
+
+
 def check_title(title: str) -> tuple[bool, str]:
     if title_kind(title):
         return True, "Title starts with fix:, feat: or feat!:"
@@ -134,7 +157,7 @@ def check_protected(paths: list[str]) -> tuple[bool, str]:
     hit = protected_files(paths)
     if not hit:
         return True, "No pipeline file changed"
-    return True, f"Changes {hit[0]}: pipeline files need the same review as any other change"
+    return True, f"Changes {hit[0]}: one-way by its path, so the evidence check asks for a review entry"
 
 
 def files_hash(files: list[dict]) -> str:
@@ -168,7 +191,9 @@ def find_evidence(comments: list[dict], head_sha: str, owner: str, content: str 
     return found
 
 
-def check_evidence(found: dict[str, str], needed: bool, undo_of: str | None = None) -> tuple[bool, str]:
+def check_evidence(found: dict[str, str], needed: bool, undo_of: str | None = None,
+                   review: str | None = "no Small, two-way declaration") -> tuple[bool, str]:
+    """review is why a review entry is needed (see review_reason), or None when the QA entry is enough."""
     if undo_of:
         return True, f"Undo: the files equal the released {undo_of}"
     if not needed:
@@ -179,11 +204,14 @@ def check_evidence(found: dict[str, str], needed: bool, undo_of: str | None = No
     unsigned = [k for k in EVIDENCE_KINDS if found.get(k) == UNSIGNED]
     if unsigned:
         return False, "Evidence does not name its model and effort: " + ", ".join(unsigned)
-    if "review" not in found:
-        return False, "No evidence for this content: review"
+    if review and "review" not in found:
+        return False, f"No review entry for this content: {review}"
     if "qa" not in found:
         return False, "No qa entry for this content: post the qa report or say why qa was left out"
-    return True, "Review took place for this content; " + ("QA passed" if found["qa"] == "pass" else "QA was left out, with a reason")
+    qa = "QA passed" if found["qa"] == "pass" else "QA was left out, with a reason"
+    if "review" in found:
+        return True, "Review took place for this content; " + qa
+    return True, "Small, two-way: no review needed; " + qa
 
 
 def previous_release(tags: list[str], skill: str, current: tuple[int, int, int]) -> tuple[str, tuple] | None:

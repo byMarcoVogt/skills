@@ -318,10 +318,51 @@ class Protected(unittest.TestCase):
     def test_pipeline_files_pass_without_a_label(self):
         ok, text = rules.check_protected([".github/pipeline/gate.py"])
         self.assertTrue(ok)
-        self.assertIn("same review as any other change", text)
+        self.assertIn("one-way by its path", text)
         self.assertTrue(rules.check_protected(["demo/SKILL.md", "README.md"])[0])
         # they still need evidence: a pipeline change counts as a change that needs a review
         self.assertFalse(rules.check_evidence({}, bool(rules.protected_files([".github/pipeline/gate.py"])))[0])
+
+
+class EffortScaling(unittest.TestCase):
+    """The effort table in ship-it/SKILL.md: Small and two-way needs a QA entry only; Large, one-way or a path
+    under .github/ needs a review entry too."""
+    SMALL = "Size: Small\nDoor: two-way\n"
+    SKILL = ["demo/SKILL.md"]
+
+    def evidence(self, paths, body, *kinds):
+        found = rules.find_evidence([ev(k) for k in kinds], SHA, "owner")
+        return rules.check_evidence(found, True, None, rules.review_reason(paths, body))
+
+    def test_small_two_way_skill_change_passes_with_only_qa(self):
+        ok, text = self.evidence(self.SKILL, "Fixes a line.\n\n" + self.SMALL, "qa")
+        self.assertTrue(ok, text)
+        self.assertIn("Small, two-way", text)
+
+    def test_small_two_way_still_needs_qa(self):
+        self.assertFalse(self.evidence(self.SKILL, self.SMALL)[0])
+
+    def test_github_change_needs_a_review_whatever_it_declares(self):
+        paths = self.SKILL + [".github/pipeline/gate.py"]
+        ok, text = self.evidence(paths, self.SMALL, "qa")
+        self.assertFalse(ok)
+        self.assertIn("one-way by its path", text)
+        self.assertTrue(self.evidence(paths, self.SMALL, "review", "qa")[0])
+        self.assertFalse(self.evidence([".github/ISSUE_TEMPLATE/x.yml"], self.SMALL, "qa")[0])
+
+    def test_no_or_mixed_declaration_takes_the_strict_row(self):
+        for body in (None, "", "Size: Small", "Door: two-way", "Size: Large\nDoor: two-way", "Size: Small\nDoor: one-way",
+                     self.SMALL + "Size: Large", "Sizes: Small\nDoor: two-way", "The size: Small\nDoor: two-way"):
+            self.assertFalse(self.evidence(self.SKILL, body, "qa")[0], body)
+            self.assertTrue(self.evidence(self.SKILL, body, "review", "qa")[0], body)
+
+    def test_declaration_is_read_per_line_and_without_case(self):
+        self.assertTrue(rules.small_two_way("Intro\n  size: small \n door:  Two-Way\nmore"))
+        self.assertFalse(rules.small_two_way("Size: Smaller\nDoor: two-way"))
+
+    def test_a_failed_review_blocks_even_when_none_is_needed(self):
+        found = rules.find_evidence([ev("review", result="fail"), ev("qa")], SHA, "owner")
+        self.assertFalse(rules.check_evidence(found, True, None, rules.review_reason(self.SKILL, self.SMALL))[0])
 
 
 class Undo(unittest.TestCase):

@@ -12,9 +12,10 @@ Each topic with the one file that owns it, and the slice that owns the row while
 | Layers: which rule goes where, how Overrides work | `PRINCIPLES.md` (Layers) | B3 |
 | Repo facts and Override lines | each repo's `AGENTS.md`; global rules in `~/.claude/AGENTS.md` | B3 |
 | Topic map itself | `topic-map.md` | B3 |
-| Effort table, door list | `ship-it/SKILL.md` | A2 |
-| Review rules, reviewer reference | `ship-it/review.md` (planned) | A2 |
-| Gate rules | `.github/pipeline/gate.py` and `ship-it/checks.md` | A2 |
+| Effort table, door list, how a pull request declares Size and Door | `ship-it/SKILL.md` (Effort scaling) | A2 |
+| Review rules for the builder (who reviews, judging findings) | `ship-it/SKILL.md` (Review) | A2 |
+| Reviewer reference: Review Design, Review Lenses (One Home and Accidental Constraint included), plan review criteria | `ship-it/review.md` | A2 |
+| Gate rules (which evidence a pull request needs, one-way paths) | `.github/pipeline/rules.py`, called by `gate.py`; described for builders in `ship-it/checks.md` | A2 |
 | Guard: live copy vs worktrees | `.github/pipeline/git_guard.py` | G43 (issue 43, after A2) |
 | Triage contract | `triage/SKILL.md` (planned) | A3 |
 | Nightshift contract | `nightshift/SKILL.md` (planned) | A4 |

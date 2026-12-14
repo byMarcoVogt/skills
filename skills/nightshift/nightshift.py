@@ -336,7 +336,7 @@ def sweep_worktrees(config: str, repos: list[str], write: bool) -> list[str]:
     argv += (["--write"] if write else []) + [x for r in repos for x in ("--repo", r)]
     try:
         p = subprocess.run(argv, cwd=str(HERE), capture_output=True, text=True, encoding="utf-8", errors="replace",
-                           timeout=900, env=dict(os.environ, SKILL_PIPELINE_CONFIG=config),
+                           timeout=900, env=dict(os.environ, SKILL_PIPELINE_CONFIG=str(Path(config).resolve())),
                            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     except (OSError, subprocess.SubprocessError) as e:
         return [f"- the sweep did not run: {e}"]
@@ -651,6 +651,12 @@ def night_of(a, gh, local: dict, folder: Path, head: list, dry: bool) -> int:
         prs = [p for repo in repos for p in gh.open_prs(repo)]
     except Failed as e:
         print(f"nightshift: cannot read the Project: {e}", file=sys.stderr)
+        if not dry:     # the sweep already ran: what it removed must not go unrecorded
+            folder.mkdir(parents=True, exist_ok=True)
+            (folder / "report.md").write_text("\n".join(
+                ["# nightshift report", ""] + head + [f"- stopped: cannot read the Project: {e}", "",
+                                                      "## Worktrees", ""] + worktrees + [""]), encoding="utf-8")
+            print("\n".join(["## Worktrees", ""] + worktrees))
         return 1
     night = order(items, prs, set(local), gh.issue, set(a.repo) if a.repo else None)
     if dry:

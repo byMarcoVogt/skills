@@ -403,6 +403,19 @@ class Homes(unittest.TestCase):
             self.assertIn("## Worktrees (dry run, nothing removed)", p.stdout)
             self.assertIn(f"- left: C:/t/x (x): no PR sweep --repo {A}", p.stdout, "a plan sweeps without --write")
 
+    def test_a_project_that_cannot_be_read_still_reports_the_sweep(self):
+        class G:
+            def items(self):
+                raise ns.Failed("HTTP 502")
+        with tempfile.TemporaryDirectory() as tmp:
+            a = type("A", (), {"config": "c", "no_triage": True, "repo": None, "parallel": 1})()
+            with mock.patch.object(ns, "sweep_worktrees", lambda *x, **k: ["- removed: C:/t/done (done): merged PR #1"]), \
+                    mock.patch("builtins.print"):
+                self.assertEqual(ns.night_of(a, G(), {}, Path(tmp) / "night", ["- started"], dry=False), 1)
+            report = (Path(tmp) / "night" / "report.md").read_text(encoding="utf-8")
+            self.assertIn("- removed: C:/t/done (done): merged PR #1", report)
+            self.assertIn("cannot read the Project: HTTP 502", report)
+
     def test_sweep_lines_for_the_report(self):
         """A run sweeps with --write and only tonight's repos; a sweep that fails is a line, never a stop."""
         with tempfile.TemporaryDirectory() as tmp:
@@ -411,7 +424,8 @@ class Homes(unittest.TestCase):
                             "os.environ['SKILL_PIPELINE_CONFIG'])", encoding="utf-8")
             with mock.patch.dict(os.environ, NIGHTSHIFT_SWEEP=json.dumps([sys.executable, str(fake)])):
                 self.assertEqual(ns.sweep_worktrees("cfg.json", ["o/a", "o/b"], write=True),
-                                 ["- removed: x sweep --write --repo o/a --repo o/b cfg.json"])
+                                 [f"- removed: x sweep --write --repo o/a --repo o/b {Path('cfg.json').resolve()}"],
+                                 "a relative config is passed on as an absolute path")
             fake.write_text("import sys; print('- left: y'); sys.exit('boom')", encoding="utf-8")
             with mock.patch.dict(os.environ, NIGHTSHIFT_SWEEP=json.dumps([sys.executable, str(fake)])):
                 self.assertEqual(ns.sweep_worktrees("c", [], write=False),

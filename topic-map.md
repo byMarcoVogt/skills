@@ -20,6 +20,7 @@ Each topic with the one file that owns it, and the slice that owns the row while
 | Triage contract | `triage/SKILL.md` (planned) | A3 |
 | Nightshift contract | `nightshift/SKILL.md` (planned) | A4 |
 | Run Log fields, helper contract | `tools/run-log/runlog.py` (contract at the top) | A5 |
-| Rule log, rule lifecycle | `retro` skill (planned) | A6 |
+| Rule log, rule lifecycle (Notiert, Einstieg, Eskalation, Abbau), Enforcement Ladder stages | `retro/SKILL.md`; the log's format and the lifecycle's starting values in `retro/scripts/rulelog.py` (contract at the top); the log itself in `rule-log/rule-log.jsonl`; all in the owner's private repo | A6 |
+| Pipeline counts beside the cost (observability), its warning signs and their starting values | `cost-dashboard/scripts/pipeline.py` in the owner's private repo (contract at the top) | A6 |
 | Snippet proposal | a plan in the owner's private repo (planned) | B5 |
 | Eval proposal | a plan in the owner's private repo (planned) | B4 |

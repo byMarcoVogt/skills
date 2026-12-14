@@ -6,8 +6,8 @@
     "name": "Marco Vogt"
   },
   "license": "MIT",
-  "repository": "https://github.com/byMarcoVogt/mods",
-  "homepage": "https://github.com/byMarcoVogt/mods/tree/main/token-report",
+  "repository": "https://github.com/byMarcoVogt/workbench",
+  "homepage": "https://github.com/byMarcoVogt/workbench/tree/main/mods/token-report",
   "keywords": [
     "claude-code",
     "mod",

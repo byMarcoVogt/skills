@@ -26,6 +26,7 @@ import os
 import pathlib
 import sys
 import threading
+import zlib
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -51,7 +52,7 @@ def make_handler(out_dir: pathlib.Path):
             try:
                 body = self._body()
                 line = json.dumps(json.loads(body), separators=(",", ":"))
-            except (ValueError, OSError, EOFError):
+            except (ValueError, OSError, EOFError, zlib.error):
                 return self._reply(400, {"error": "body is not JSON"})
             day = datetime.now(timezone.utc).strftime("%Y-%m-%d")
             with _lock, open(out_dir / f"{signal}-{day}.jsonl", "a+b") as f:
@@ -68,7 +69,10 @@ def make_handler(out_dir: pathlib.Path):
             if "chunked" in (self.headers.get("Transfer-Encoding") or "").lower():
                 body = b""
                 while True:
-                    size = int(self.rfile.readline().split(b";")[0].strip() or b"0", 16)
+                    head = self.rfile.readline()
+                    if not head:
+                        raise EOFError("chunked body ended before its last chunk")
+                    size = int(head.split(b";")[0].strip(), 16)
                     if size == 0:
                         while self.rfile.readline().strip():   # trailers up to the empty line
                             pass

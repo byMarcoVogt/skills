@@ -53,12 +53,15 @@ class ContractCase(unittest.TestCase):
             self.assertEqual(urllib.request.urlopen(req).status, 200)
             # the second batch chunked and gzipped, as a Node or Bun exporter may send it
             data = gzip.compress(lines[1].encode())
-            with socket.create_connection(srv.server_address) as c:
+            with socket.create_connection(srv.server_address, timeout=10) as c:
                 c.sendall(b"POST /v1/logs HTTP/1.1\r\nHost: x\r\nContent-Type: application/json\r\n"
                           b"Content-Encoding: gzip\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n"
                           + b"".join(b"%x\r\n%s\r\n" % (len(p), p) for p in (data[:10], data[10:]))
                           + b"0\r\n\r\n")
-                self.assertIn(b" 200 ", c.recv(1024))
+                reply = b""
+                while chunk := c.recv(1024):
+                    reply += chunk
+                self.assertTrue(reply.startswith(b"HTTP/1.0 200") or reply.startswith(b"HTTP/1.1 200"), reply)
             srv.shutdown()
             srv.server_close()
             shutil.copy(CASE / "marks.jsonl", tmp / "marks.jsonl")

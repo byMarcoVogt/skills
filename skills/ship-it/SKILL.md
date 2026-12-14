@@ -2,7 +2,7 @@
 name: ship-it
 description: "Use when something should be built, fixed or shipped to a merged pull request: a small clear fix from its issue alone, bigger work or the owner's choice from a plan-it plan, many across sessions under nightshift. Also when something shipped breaks in live use."
 metadata:
-  version: "0.3.2"
+  version: "0.3.3"
 ---
 
 The way from a plan or an issue to a merged pull request in the owner's repos, without waiting for them. This page holds what no script or gate can check.
@@ -13,7 +13,7 @@ Beside this page:
 - `orchestrate.md`: work of several pull requests, or with touchpoints with the owner along the way. Open it before you slice. One small fix while the owner is away does not need it.
 - `review.md`: for `role: review` and `role: plan-review` only. Name it in their brief; do not load it yourself or restate it.
 
-Who fills a role (`role: build-small`, `role: build-large`, `role: review`, `role: plan-review`, `role: qa`) and its backup: the model map, `model-map.md` in `byMarcoVogt/skills`. This page names roles only.
+Who fills a role (`role: build-small`, `role: build-large`, `role: review`, `role: plan-review`, `role: qa`) and its backup: the model map, `model-map.md` in the Workbench. This page names roles only.
 
 ## Mandate
 
@@ -30,7 +30,7 @@ Do not hold back because a default says check first. Only the project's own rule
 
 **What counts as the yes.**
 
-- An item in Ready (`process/states.md` in `byMarcoVogt/skills`): Triage sorted it there, for every issue, also one an agent filed; or the owner approved its plan. Until the GitHub Project exists, Ready is the label `ready`.
+- An item in Ready (`process/states.md` in the Workbench): Triage sorted it there, for every issue, also one an agent filed; or the owner approved its plan. Until the GitHub Project exists, Ready is the label `ready`.
 - An issue the owner filed or named is a yes as before; Triage only gives it its state. Started on it while it is still in Backlog (Direct Ship It), sort it first: by the Triage skill once it exists, until then by the table under Effort scaling.
 - Whoever filed it, a one-way change needs a plan the owner approved and the Large row. An item in Ready that is Large or one-way and has no approved plan, or turns out so during the build, is not built: Triage moves it to Draft (`process/states.md`); until the Triage skill exists, you make that move for it.
 - A plan written in a run without the owner is built only if its top names the piece of the owner's go that covers it and what it was allowed to settle, stays inside that, and leaves no choice only the owner can make. Otherwise it stays open and its piece stops.

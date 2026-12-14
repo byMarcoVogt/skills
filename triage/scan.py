@@ -22,6 +22,7 @@ AGENT_LINE = "Filed by an agent."
 MARKER = re.compile(r"<!--\s*triage:\s*verdict=(?P<verdict>[\w-]+)\s+sha=(?P<sha>[0-9a-f]+)"
                     r"(?:\s+reason=(?P<reason>.*?))?\s*-->")
 ONE_PARAGRAPH = {"size", "dependencies"}  # free context may follow them below a blank line
+DEPENDENCY = re.compile(r"#\d+|plans/")  # header.md: issues as owner/repo#N, plans by their path
 
 
 def body_sha(body: str) -> str:
@@ -51,6 +52,10 @@ def header(body: str) -> dict:
         out[key] = None if value is None or value.strip().lower() in EMPTY else value
     if out["size"] is not None and out["size"].strip() not in ("Small", "Large"):
         out["size"] = None
+    deps = out["dependencies"]
+    if deps is not None and deps.strip().lower() != "none" and not all(
+            DEPENDENCY.search(line) for line in deps.splitlines() if line.strip()):
+        out["dependencies"] = None
     return out
 
 
@@ -84,7 +89,7 @@ def describe(issue: dict) -> dict:
         "missing": [key for _, key in FIELDS if fields[key] is None],
         "body_sha": sha,
         "verdict": verdict,
-        "changed": None if verdict is None else (verdict["sha"] != sha or after > 0),
+        "changed": None if verdict is None else (verdict["sha"] != sha or after > 0 or not verdict["reason"]),
     }
 
 

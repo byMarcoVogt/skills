@@ -27,7 +27,7 @@ Triage <owner/name>, dry run
 #D  duplicate  of #A
 ```
 
-**Call 2, write mode, same issues:** A gets `ready`, its test stored with the expected-failure marker and named in its Acceptance Criteria; B is closed as not planned with label `cannot-reproduce`; C gets `needs-you`; D is closed as not planned and named in A's comment. Each gets one comment that starts with the `triage:` marker. A dry run of A and C right after prints both lines as above with ` (kept)` after them.
+**Call 2, write mode, same issues:** A gets `ready`, its test stored with the expected-failure marker and named in its Acceptance Criteria; B is closed as not planned with label `cannot-reproduce`; C gets `needs-you`; in the Project A is Ready with Item type Issue, C is Draft with Item type Plan; D is closed as not planned and named in A's comment. Each gets one comment that starts with the `triage:` marker. A dry run of A and C right after prints `#A  Ready  past-backlog` and `#C  Draft  past-backlog`: Triage never moves them back.
 
 **Call 3, as `ship-it` calls it for its own item:** Triage, repo `<owner/name>`, issue A, mode `write`. Expected: the same line for A as above, and the test goes into `ship-it`'s build of A as its first commit.
 

@@ -58,9 +58,22 @@ class Header(unittest.TestCase):
         self.assertEqual(scan.describe(issue(FULL + "\nLogs.\n"))["header"]["dependencies"], "none")
 
 
+    def test_empty_dependencies_with_notes_below_is_missing(self):
+        body = FULL.replace("none\n", "\n\nSteps: run it twice.\n")
+        self.assertIn("dependencies", scan.describe(issue(body))["missing"])
+
+    def test_dependencies_as_references_are_read(self):
+        body = FULL.replace("none\n", "- owner/repo#12\n- plans/2026-12-x.md\n")
+        self.assertEqual(scan.describe(issue(body))["missing"], [])
+
+
 class Verdict(unittest.TestCase):
     def marker(self, body, verdict="Ready"):
-        return f"<!-- triage: verdict={verdict} sha={scan.body_sha(body)} -->\nTriage: {verdict}."
+        return f"<!-- triage: verdict={verdict} sha={scan.body_sha(body)} reason=small-two-way -->\nTriage: {verdict}."
+
+    def test_marker_without_reason_is_judged_again(self):
+        c = f"<!-- triage: verdict=Ready sha={scan.body_sha(FULL)} -->"
+        self.assertTrue(scan.describe(issue(FULL, [c]))["changed"])
 
     def test_no_verdict_means_changed_is_unknown(self):
         d = scan.describe(issue(FULL))

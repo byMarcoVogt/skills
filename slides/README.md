@@ -2,7 +2,7 @@
 
 ![Six slides built in the Marco Vogt Slides design system: a waterfall, a line chart with a projection, a scatter, a stacked chart, a chart slide with a grey panel, and an agenda.](../visual-assets/slides/gallery.webp)
 
-Builds a deck in Claude Slides in my design system, and measures every slide against that system before I see it. It needs a Claude surface with Artifacts; the check needs Python 3 and Chromium. `SKILL.md` has the details.
+Builds a deck in Claude Slides in my design system (or yours, see `SKILL.md`), and measures every slide against that system before I see it. It needs a Claude surface with Artifacts; the check needs Python 3 and Chromium. `SKILL.md` has the details.
 
 ## Real use
 

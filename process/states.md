@@ -55,4 +55,24 @@ A plan is a Markdown file in `plans/` plus one tracking issue of Type Plan. The 
 - Every open issue of both repos is in it with a Status. When the Project started (14.12.2026), each open issue came in with Item type Issue and its Status from its labels: `in-progress` gave In Progress, else `needs-you` gave Draft (it waits for Marco), else `ready` gave Ready, else Backlog.
 - A closed issue is archived from the Project, whatever its Status: Done is kept for merged work, so the built-in workflow "Item closed" (it sets Done) stays off.
 
+Ids and commands, for skills that read or move an item:
+
+```text
+Project       1, owner byMarcoVogt, id PVT_kwHOEZRBM84Bvy0Y
+Status        field PVTSSF_lAHOEZRBM84Bvy0YzhtxpJU
+              Backlog 72fc175b, Draft 0eefea26, Ready bca0ad33,
+              In Progress 9851ff4f, In Review 7c024f85, Done 25346a77
+Item type     field PVTSSF_lAHOEZRBM84Bvy0YzhtxpQI
+              Roadmap 1e1b9917, Plan b075414e, Issue 20e9a163
+
+read   gh project item-list 1 --owner byMarcoVogt --limit 500 --format json
+       (each item has the keys "status" and "item type"; content.repository, content.number)
+add    gh project item-add 1 --owner byMarcoVogt --url <issue url> --format json --jq .id
+set    gh project item-edit --id <item id> --project-id PVT_kwHOEZRBM84Bvy0Y \
+         --field-id <field id> --single-select-option-id <option id>
+archive  gh project item-archive 1 --owner byMarcoVogt --id <item id>
+```
+
+`item-add` on an issue already in the Project returns its existing item id, so add then set also moves an item that is already there.
+
 The labels `ready` and `in-progress` repeat Status from before the Project. They go once the skills read and write Status instead.

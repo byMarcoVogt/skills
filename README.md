@@ -4,6 +4,7 @@ Agent Skills I built for my own daily work with Claude Code and Codex. Each one 
 
 | Skill | What it does |
 |---|---|
+| [Triage](skills/triage) | Sorts open issues to Ready, Draft or closed, and keeps a bug's reproduction as a failing test. |
 | [Slides](skills/slides) | Builds a deck in Claude Slides in my design system, and measures every slide against it before I see it. |
 
 Principles: [PRINCIPLES.md](PRINCIPLES.md). License: [MIT](LICENSE).

@@ -4,7 +4,7 @@ Stored for later, not run: evals are paused. All data here is synthetic.
 
 ## `repro-sandbox/`
 
-A tiny module with one bug kept on purpose (`count_words` counts an extra word for a double space), its passing tests, and `test_repro_47.py`: the reproduction Triage stored for the seeded issue byMarcoVogt/skills#47, marked as an expected failure. `python -m unittest discover -s triage/cases/repro-sandbox` prints `OK (expected failures=1)`; without the marker it fails.
+A tiny module with one bug kept on purpose (`count_words` counts an extra word for a double space), its passing tests, and `test_repro_47.py`: the reproduction Triage stored for the seeded issue byMarcoVogt/skills#47, marked as an expected failure. `python -m unittest discover -s skills/triage/cases/repro-sandbox` prints `OK (expected failures=1)`; without the marker it fails.
 
 ## Contract case
 
@@ -21,7 +21,7 @@ How the callers call Triage, and what must come back. The input is the four seed
 
 ```
 Triage <owner/name>, dry run
-#A  Ready  reproduced: triage/cases/repro-sandbox/test_repro_A.py::test_repro_A
+#A  Ready  reproduced: skills/triage/cases/repro-sandbox/test_repro_A.py::test_repro_A
 #B  cannot-reproduce  not-reproduced
 #C  Draft  large
 #D  duplicate  of #A

@@ -1,4 +1,5 @@
 """Offline tests for the rules and the guard. Run: python -m unittest discover -s .github/pipeline/tests"""
+import os
 import sys
 import unittest
 from pathlib import Path
@@ -463,6 +464,79 @@ class Guard(unittest.TestCase):
         self.assertIsNone(self.deny("rm -rf C:/Claude/.worktrees/skills/issue-3/tmp"))
 
 
+class GuardAppWorktrees(unittest.TestCase):
+    """Issue 43: the desktop app puts a session's worktree at <live root>/.claude/worktrees/<name>/. That worktree is
+    on its own branch and is no live copy, but the live root, its .claude folder and a plain folder there still are."""
+
+    def setUp(self):
+        import shutil
+        import subprocess
+        import tempfile
+        self.root = Path(tempfile.mkdtemp()).as_posix() + "/live"
+        self.addCleanup(shutil.rmtree, Path(self.root).parent, ignore_errors=True)
+        git = lambda *a: subprocess.run(["git", *a], cwd=self.root, check=True, capture_output=True)  # noqa: E731
+        Path(self.root).mkdir()
+        git("init", "-q", "-b", "main")
+        git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "x")
+        self.tree = self.root + "/.claude/worktrees/brave-otter-1a2b3c"     # a real one, made as the app makes it
+        git("worktree", "add", "-q", self.tree, "-b", "claude/brave-otter-1a2b3c")
+        self.plain = self.root + "/.claude/worktrees/just-a-folder"          # made by hand: no worktree
+        Path(self.plain).mkdir(parents=True)
+        self.cfg = {"skills_dir": "C:/Users/x/.claude/skills", "worktrees": "C:/Claude/.worktrees",
+                    "repos": [{"slug": "me/live", "path": self.root}]}
+
+    def write(self, path):
+        return git_guard.decide({"tool_name": "Write", "tool_input": {"file_path": path}, "cwd": "C:/x"}, self.cfg)
+
+    def deny(self, command, cwd, tool="Bash"):
+        return git_guard.decide({"tool_name": tool, "tool_input": {"command": command}, "cwd": cwd}, self.cfg)
+
+    def test_writes_in_the_apps_worktree_pass(self):
+        self.assertIsNone(self.write(self.tree + "/x.txt"))
+        self.assertIsNone(self.write(self.tree.replace("/", "\\") + "\\ship-it\\SKILL.md"))
+
+    def test_writes_in_the_live_copy_stay_refused(self):
+        for path in (self.root + "/x.txt", self.root + "/.claude/settings.json", self.root + "/.claude/worktrees/x.txt",
+                     self.plain + "/x.txt", self.tree + "/../../settings.json", self.tree + "/../just-a-folder/x.txt"):
+            self.assertIsNotNone(self.write(path), path)
+        Path(self.root, "demo").mkdir()
+        Path(self.root, "demo", "SKILL.md").write_text("x", encoding="utf-8")       # a linked skill folder
+        self.assertIn("link onto main", self.write("C:/Users/x/.claude/skills/demo/SKILL.md"))
+
+    def test_a_gitdir_file_that_does_not_point_back_is_no_worktree(self):
+        Path(self.plain, ".git").write_text(f"gitdir: {self.root}/.git/worktrees/brave-otter-1a2b3c\n", encoding="utf-8")
+        self.assertIsNotNone(self.write(self.plain + "/x.txt"))
+        Path(self.plain, ".git").write_text(f"gitdir: {self.root}/.git\n", encoding="utf-8")
+        self.assertIsNotNone(self.write(self.plain + "/x.txt"))
+
+    def test_git_in_the_apps_worktree_works_on_its_own_branch(self):
+        for c in ("git add -A && git commit -m 'fix: x'", "git checkout -b other", "git push -u origin claude/x"):
+            self.assertIsNone(self.deny(c, cwd=self.tree), c)
+        self.assertIsNone(self.deny(f"git -C {self.tree} commit -m x", cwd="C:/elsewhere"))
+        self.assertIsNone(self.deny("rm -rf build", cwd=self.tree))
+        self.assertIsNone(self.deny(f"cd {self.tree} && rm notes.txt", cwd="C:/elsewhere"))
+
+    def test_git_rules_still_hold_in_the_apps_worktree(self):
+        for c in ("git push origin main", "git push --force", "git commit --no-verify -m x", "gh pr merge 3"):
+            self.assertIsNotNone(self.deny(c, cwd=self.tree), c)
+
+    def test_git_in_the_live_root_or_a_plain_folder_stays_refused(self):
+        for cwd in (self.root, self.plain, self.root + "/.claude"):
+            self.assertIsNotNone(self.deny("git commit -m x", cwd=cwd), cwd)
+        self.assertIsNotNone(self.deny(f"cd {self.plain} && rm notes.txt", cwd="C:/elsewhere"))
+        self.assertIsNotNone(self.deny(f"rm -rf {self.root}/.claude", cwd="C:/elsewhere"))
+
+    def test_a_command_that_leaves_the_apps_worktree_is_judged_where_it_lands(self):
+        # review findings on PR 73: a relative step out of the worktree reaches the live copy
+        self.assertIsNotNone(self.deny(f"cd {self.tree} && rm -rf ../just-a-folder", cwd="C:/elsewhere"))
+        self.assertIsNotNone(self.deny(f"cd {self.tree} && rm -rf ../../../x.txt", cwd="C:/elsewhere"))
+        self.assertIsNotNone(self.deny("cd ../../.. && git add -A", cwd=self.tree))
+        self.assertIsNotNone(self.deny(f"git archive -o {self.root}/snap.zip HEAD", cwd=self.tree))
+        self.assertIsNotNone(self.deny("git archive -o ../../../snap.zip HEAD", cwd=self.tree))
+        self.assertIsNone(self.deny("git archive -o snap.zip HEAD", cwd=self.tree))
+        self.assertIsNone(self.deny("cd sub && git add -A && cd .. && rm -rf build", cwd=self.tree))
+
+
 LIVE, PRIV = "C:/Claude/skills", "C:/Claude/skills-private"
 
 
@@ -920,3 +994,193 @@ class GuardWithoutGate(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TwoLayouts(unittest.TestCase):
+    """The Workbench keeps skills in skills/<name>/, skills-private keeps them flat in <name>/. One pipeline serves
+    both, and a skill keeps its name (tag, link, one-skill rule) when it moves between them."""
+
+    def test_skill_dir(self):
+        self.assertEqual(rules.skill_dir("skills/slides/SKILL.md"), "skills/slides")
+        self.assertEqual(rules.skill_dir("skills/triage/cases/repro-sandbox/x.py"), "skills/triage")
+        self.assertEqual(rules.skill_dir("route/SKILL.md"), "route")
+        self.assertEqual(rules.skill_dir("mods/token-report/x.ts"), "mods")
+        self.assertIsNone(rules.skill_dir("README.md"))
+        self.assertEqual(rules.skill_dir("skills/README.md"), "skills")     # a file directly in skills/ is no skill
+        self.assertEqual(rules.skill_name("skills/slides"), "slides")
+
+    def test_gate_reads_a_move_as_one_skill(self):
+        import gate
+        base = {"slides/SKILL.md": md("1.0.0")}
+        head = {"skills/slides/SKILL.md": md("1.1.0")}
+        paths = ["skills/slides/SKILL.md", "skills/slides/x.js", "slides/SKILL.md", "slides/x.js"]
+        found = gate._skills(paths, base.get, head.get)
+        self.assertEqual(found, {"slides": (md("1.0.0"), md("1.1.0"))})
+        self.assertTrue(rules.check_version("feat: x", found)[0])
+        self.assertFalse(rules.check_version("feat: x", {"slides": (md("1.0.0"), md("1.0.0"))})[0])
+
+    def test_gate_still_counts_two_skills(self):
+        import gate
+        head = {"skills/a/SKILL.md": md("1.0.0"), "b/SKILL.md": md("1.0.0")}
+        found = gate._skills(["skills/a/SKILL.md", "b/SKILL.md", "mods/token-report/x.ts", "README.md"], {}.get, head.get)
+        self.assertEqual(sorted(found), ["a", "b"])
+        self.assertFalse(rules.check_version("feat: x", found)[0])
+
+    def test_guard_knows_nested_live_folders(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for f in ("pub/skills/demo/SKILL.md", "priv/flat/SKILL.md"):
+                (root / f).parent.mkdir(parents=True)
+                (root / f).write_text(md("1.0.0"), encoding="utf-8")
+            cfg = {"skills_dir": str(root / "links"), "worktrees": str(root / "trees"),
+                   "repos": [{"slug": "me/pub", "path": str(root / "pub")}, {"slug": "me/priv", "path": str(root / "priv")}]}
+            p = lambda x: (root / x).as_posix()     # noqa: E731
+
+            def deny(tool, inp):
+                return git_guard.decide({"tool_name": tool, "tool_input": inp, "cwd": "C:/elsewhere"}, cfg)
+            self.assertIsNotNone(deny("Bash", {"command": f"rm -rf {p('pub/skills/demo')}"}))
+            self.assertIsNotNone(deny("Bash", {"command": f"rm -rf {p('pub/skills/demo')}/"}))      # issue 83
+            self.assertIsNotNone(deny("Bash", {"command": f"rm -rf {p('priv/flat')}/"}))
+            self.assertIsNotNone(deny("Bash", {"command": f"rm -rf {p('links/flat')}/"}))
+            self.assertIsNotNone(deny("Bash", {"command": f"rm -rf {p('links/demo')}"}))
+            self.assertIsNotNone(deny("Bash", {"command": f"rm -rf {p('links/flat')}"}))
+            self.assertIsNotNone(deny("Edit", {"file_path": p("links/demo/SKILL.md")}))
+            self.assertIsNone(deny("Edit", {"file_path": p("trees/pub/b/skills/demo/SKILL.md")}))
+
+
+@unittest.skipUnless(sys.platform == "win32", "sync links with directory junctions, which only Windows has")
+class SyncLinks(unittest.TestCase):
+    """sync.py links each skill from whichever repo and layout holds it, and a link follows its skill when it moves."""
+
+    def setUp(self):
+        import tempfile
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        self.pub, self.priv, self.links = self.root / "pub", self.root / "priv", self.root / "links"
+        self.links.mkdir()
+        self.pub.mkdir()
+        self.priv.mkdir()
+
+    def tearDown(self):
+        for at in self.links.iterdir():         # remove links first, so cleanup never walks into a target
+            if at.is_junction():
+                import os
+                os.rmdir(at)
+        self.tmp.cleanup()
+
+    def skill(self, where: str) -> Path:
+        f = self.root / where / "SKILL.md"
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(md("1.0.0"), encoding="utf-8")
+        return f.parent
+
+    def sync(self, adopt=()):
+        import sync
+        from unittest import mock
+        cfg = {"skills_dir": str(self.links), "repos": [{"slug": "me/pub", "path": str(self.pub)},
+                                                         {"slug": "me/priv", "path": str(self.priv)}]}
+        with mock.patch.object(sync, "config", lambda: cfg), mock.patch.object(sync, "pull", lambda p: []), \
+                mock.patch.object(sync, "run", lambda *a, **k: ""), mock.patch("builtins.print"):
+            return sync.sync(adopt)
+
+    def target(self, name: str) -> Path:
+        import os
+        return Path(os.path.realpath(self.links / name))
+
+    def test_both_layouts_are_linked(self):
+        nested, flat = self.skill("pub/skills/slides"), self.skill("priv/route")
+        self.assertEqual(self.sync(), [])
+        self.assertEqual(self.target("slides"), Path(os.path.realpath(nested)))
+        self.assertEqual(self.target("route"), Path(os.path.realpath(flat)))
+
+    def test_a_link_follows_its_skill_into_the_other_repo(self):
+        import shutil
+        old = self.skill("priv/ship-it")
+        self.sync()
+        shutil.rmtree(old)                                  # the private repo drops it ...
+        new = self.skill("pub/skills/ship-it")              # ... the Workbench holds it
+        self.assertEqual(self.sync(), [])
+        self.assertEqual(self.target("ship-it"), Path(os.path.realpath(new)))
+
+    def test_a_link_follows_a_move_inside_one_repo(self):
+        import shutil
+        old = self.skill("pub/slides")
+        self.sync()
+        shutil.rmtree(old)
+        new = self.skill("pub/skills/slides")
+        self.assertEqual(self.sync(), [])
+        self.assertEqual(self.target("slides"), Path(os.path.realpath(new)))
+
+    def test_two_homes_leave_the_link_alone(self):
+        old = self.skill("priv/plan-it")
+        self.sync()
+        self.skill("pub/skills/plan-it")
+        problems = self.sync()
+        self.assertEqual(len(problems), 1)
+        self.assertIn("more than one place", problems[0])
+        self.assertEqual(self.target("plan-it"), Path(os.path.realpath(old)))
+
+    def test_a_separate_folder_still_needs_adopt(self):
+        self.skill("pub/skills/slides")
+        (self.links / "slides").mkdir()
+        (self.links / "slides" / "mine.txt").write_text("x", encoding="utf-8")
+        problems = self.sync()
+        self.assertIn("--adopt slides", problems[0])
+        self.assertTrue((self.links / "slides" / "mine.txt").exists())
+
+    def test_a_link_into_another_place_is_not_taken(self):
+        other = self.root / "elsewhere" / "slides"
+        other.mkdir(parents=True)
+        import subprocess
+        subprocess.run(["cmd", "/c", "mklink", "/J", str(self.links / "slides"), str(other)], capture_output=True,
+                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        self.skill("pub/skills/slides")
+        problems = self.sync()
+        self.assertIn("--adopt slides", problems[0])
+        self.assertEqual(self.target("slides"), Path(os.path.realpath(other)))
+
+    def test_a_dangling_link_to_another_place_is_not_taken(self):
+        import shutil
+        import subprocess
+        other = self.root / "elsewhere" / "slides"
+        other.mkdir(parents=True)
+        subprocess.run(["cmd", "/c", "mklink", "/J", str(self.links / "slides"), str(other)], capture_output=True,
+                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        shutil.rmtree(other)                                # the owner moved that checkout away for a while
+        self.skill("pub/skills/slides")
+        problems = self.sync()
+        self.assertIn("--adopt slides", problems[0])
+        self.assertTrue(os.path.lexists(self.links / "slides"))
+
+
+class LocalGateMove(unittest.TestCase):
+    """The pre-push check sees a moved skill's old SKILL.md too: git lists a rename only by its new path."""
+
+    def test_a_move_without_a_bump_is_refused_before_the_push(self):
+        import subprocess
+        import tempfile
+        import gate
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as tmp:
+            def git(*args):
+                return subprocess.run(["git", "-C", tmp, *args], capture_output=True, text=True, check=True,
+                                      creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout
+            git("init", "-q", "-b", "main")
+            git("config", "user.email", "t@t")
+            git("config", "user.name", "t")
+            (Path(tmp) / "slides").mkdir()
+            (Path(tmp) / "slides" / "SKILL.md").write_text(md("1.0.0"), encoding="utf-8")
+            git("add", "-A")
+            git("commit", "-q", "-m", "base")
+            git("checkout", "-q", "-b", "move")
+            (Path(tmp) / "skills").mkdir()
+            git("mv", "slides", "skills/slides")
+            git("commit", "-q", "-m", "move")
+
+            def run(args, cwd=None, check=True, stdin=None):
+                return subprocess.run(args, cwd=tmp, capture_output=True, text=True,
+                                      creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout
+            with mock.patch.object(gate, "run", run):
+                ok, text = gate.evaluate_local("main", "move")["pipeline/version"]
+        self.assertFalse(ok, text)

@@ -26,7 +26,8 @@ READ_ONLY = {"status", "log", "diff", "show", "fetch", "pull", "worktree", "bran
              "show-ref", "archive"}     # archive writes to stdout or to its -o file; an -o inside a live clone is denied
 GIT =re.compile(r"""\bgit(?:\.exe)?(?P<opts>(?:\s+(?:-c\s+\S+|-C\s+(?:"[^"]*"|'[^']*'|\S+)|--[a-z-]+(?:=\S+)?))*)\s+(?P<sub>[a-z][a-z-]*)""")
 DASH_C = re.compile(r"""-C\s+("[^"]*"|'[^']*'|\S+)""")
-CD = re.compile(r"""\b(?:cd|pushd|set-location|sl|chdir)\s+(?:/d\s+)?("[a-z]:/[^"]*"|'[a-z]:/[^']*'|[a-z]:/[^\s;&|)]*)""")
+CD = re.compile(r"""\b(?:cd|pushd|set-location|sl|chdir)\s+(?:/d\s+)?("[^"]*"|'[^']*'|[^\s;&|)]+)""")
+DRIVE = re.compile(r"[a-z]:/")
 # a removal word on its own (not inside a name like route-move); 'git rm' and 'git mv' are judged per call
 REMOVE = re.compile(r"(?<![\w.-])(rm|rmdir|rd|del|erase|remove-item|ri|move-item|mv|move|ren|rename-item)(?![\w.-])")
 GIT_BEFORE = re.compile(r"\bgit(?:\.exe)?(?:\s+-[cC]\s+\S+)*\s+$")
@@ -113,6 +114,39 @@ def inside(child: str, parent: str) -> bool:
     return c == p or c.startswith(p + "/")
 
 
+def app_worktree(path: str, root: str) -> bool:
+    """Whether the path lies in a git worktree that the desktop app made for a session, at
+    <root>/.claude/worktrees/<name>/. Such a worktree is on its own branch, like one under the configured worktrees
+    folder, so it is not the live copy. A plain folder there is not exempt: <name>/.git must be a file whose gitdir
+    lies in <root>/.git/worktrees/, and that entry must point back at it, so making a folder is no way around."""
+    base = norm(root).rstrip("/") + "/.claude/worktrees/"
+    rest = posixpath.normpath(norm(path)) + "/"         # .. resolved first: worktrees/x/../../settings.json is live
+    if not rest.startswith(base):
+        return False
+    tree = base + rest[len(base):].split("/")[0]
+    if tree == base:
+        return False
+
+    def read(file: str) -> str:
+        try:
+            return Path(file).read_text(encoding="utf-8").strip()
+        except (OSError, UnicodeDecodeError):
+            return ""
+
+    def resolve(target: str, start: str) -> str:     # git writes relative paths with worktree.useRelativePaths
+        target = norm(target)
+        return posixpath.normpath(target if ABSOLUTE.match(target) else start + "/" + target)
+
+    link = read(tree + "/.git")
+    if not link.startswith("gitdir:"):
+        return False
+    gitdir = resolve(link[len("gitdir:"):].strip(), tree)
+    if not gitdir.startswith(norm(root).rstrip("/") + "/.git/worktrees/"):
+        return False
+    back = read(gitdir + "/gitdir")
+    return bool(back) and resolve(back, gitdir) == tree + "/.git"
+
+
 def decide(payload: dict, cfg: dict) -> str | None:
     """The reason to deny this tool call, or None."""
     tool, args, cwd = payload.get("tool_name"), payload.get("tool_input") or {}, payload.get("cwd") or ""
@@ -125,7 +159,7 @@ def decide(payload: dict, cfg: dict) -> str | None:
     if tool in ("Edit", "Write", "NotebookEdit"):
         path = args.get("file_path") or args.get("notebook_path") or ""
         for root in live:
-            if inside(path, root) and not inside(path, root + "/plans"):
+            if inside(path, root) and not inside(path, root + "/plans") and not app_worktree(path, root):
                 return (f"{root} is the live copy of main: what is in it is what Claude loads. "
                         "Make the change on a branch in its own worktree and take it through a pull request.")
         if any(inside(path, l) for l in linked):
@@ -137,6 +171,7 @@ def decide(payload: dict, cfg: dict) -> str | None:
     raw = mask(args.get("command") or "", tool).replace("\\", "/")      # case kept: git -C is not git -c
     command = norm(raw)
     cwd_live = any(inside(cwd, p) for p in live)
+    on_live_copy = lambda p: any(inside(p, r) and not app_worktree(p, r) for r in live)  # noqa: E731
     names = lambda text: any(re.search(at(x), text) for x in live + slugs + linked + [worktrees])  # noqa: E731
     if not (cwd_live or inside(cwd, worktrees) or names(command)):
         return None
@@ -144,10 +179,21 @@ def decide(payload: dict, cfg: dict) -> str | None:
         if re.search(pattern, command):
             return reason
 
+    def moved(text: str) -> tuple[str, bool]:
+        """The folder after the cds in this text, from the session's folder, and whether any cd counted. An absolute
+        cd sets it, a relative one (cd .., cd sub) walks from it; a cd to ~ or a variable is not followed."""
+        here, any_cd = norm(cwd), False
+        for c in CD.finditer(norm(text)):
+            to = c.group(1).strip("\"'")
+            if DRIVE.match(to):
+                here, any_cd = posixpath.normpath(to), True
+            elif re.match(r"[\w.]", to):
+                here, any_cd = posixpath.normpath(here.rstrip("/") + "/" + to), True
+        return here, any_cd
+
     def folder(start: int) -> str:
-        """The last absolute cd before this point, else the session's folder."""
-        moves = [c.group(1).strip("\"'") for c in CD.finditer(norm(raw[:start]))]
-        return moves[-1] if moves else cwd
+        """The folder a call at this point runs in."""
+        return moved(raw[:start])[0]
 
     for m in GIT.finditer(raw):
         target = DASH_C.search(m.group("opts"))
@@ -160,13 +206,13 @@ def decide(payload: dict, cfg: dict) -> str | None:
             for pattern, reason in GIT_RULES:       # one call, judged by the folder it acts on
                 if re.search(pattern, call):
                     return reason
-        on_live = any(inside(where, p) for p in live)
+        on_live = on_live_copy(where)
         sub = m.group("sub")
         out = OUTPUT.search(call) if sub == "archive" else None
-        if on_live and out:     # an archive written into the live clone would change it
+        if out and any(inside(where, p) for p in live):     # an archive written into the live clone would change it
             path = norm(out.group(1).strip("\"'"))
             path = path if ABSOLUTE.match(path) else posixpath.normpath(norm(where).rstrip("/") + "/" + path)
-            on_live = any(inside(path, p) for p in live)
+            on_live = on_live_copy(path)
             sub = "archive -o"
         if on_live and (sub not in READ_ONLY):
             return (f"'git {sub}' would change the live copy of main. It is read-only here: "
@@ -177,10 +223,11 @@ def decide(payload: dict, cfg: dict) -> str | None:
         r = next((r for r in REMOVE.finditer(s.group(0)) if not GIT_BEFORE.search(s.group(0)[:r.start()])), None)
         if not r:
             continue
-        moves = [c.group(1).strip("\"'") for c in CD.finditer(command[:s.start()])]   # a cd into a live folder first
+        here, any_cd = moved(command[:s.start()])     # a cd into a live folder first
         words = re.sub(r"-(erroraction|ea|warningaction|wa)\s+\S+|\S*>\S*", " ", s.group(0)[r.end():]).split()
-        relative = [a for a in words if not a.startswith("-") and not ABSOLUTE.match(a.strip("\"'"))]
-        after_cd = moves and any(inside(moves[-1], x) for x in live + linked) and (relative or not words)
+        relative = [a.strip("\"'") for a in words if not a.startswith("-") and not ABSOLUTE.match(a.strip("\"'"))]
+        targets = [posixpath.normpath(here.rstrip("/") + "/" + a) for a in relative] or ([] if words else [here])
+        after_cd = any_cd and any(on_live_copy(t) or any(inside(t, x) for x in linked) for t in targets)
         if any(re.search(p, s.group(0)) for p in live_path) or after_cd:
             return "Deleting or moving a live skill folder or its link is the owner's call."
     return None

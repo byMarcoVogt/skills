@@ -5,7 +5,7 @@ Each topic with the one file that owns it, and the slice that owns the row while
 | Topic | Owning file | Owner |
 |---|---|---|
 | Shared header schema (Intent, Acceptance Criteria, Size, Dependencies) | `process/header.md` | A1 |
-| States (Status, Type fields, closed reasons) | `process/states.md` | A1 |
+| States (Status, Item type fields, closed reasons), the GitHub Project (number, link, workflows) | `process/states.md` | A1 |
 | Issue form | `.github/ISSUE_TEMPLATE/work-item.yml`, same file in the owner's private repo | A1 |
 | Model map, role definitions, fixed role form | `model-map.md` | B3 |
 | Principles (each one, One Home included) | `PRINCIPLES.md` | B3 |

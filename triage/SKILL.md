@@ -21,7 +21,7 @@ Triage owner/name, dry run
 - `<verdict>` is one of `Ready`, `Draft`, `Backlog`, `duplicate`, `not-planned`, `cannot-reproduce`, `completed`.
 - `<reason>` is one of: `small-two-way`, `large`, `one-way`, `owner-choice`, `missing: <keys>` (keys of the header in its order, joined by `, `), `cannot-attempt: <kind>` (`tool`, `login`, `data` or `machine`), `reproduced: <test id>`, `not-reproduced`, `of #<L>`, `out-of-scope`, `edge-case`, `done-by <commit or pull request>`, `past-backlog`.
 - An issue whose earlier verdict still holds prints that verdict and reason with ` (kept)` after it. An issue named on the call that is past Backlog prints its Status and `past-backlog`: Triage never moves it back.
-- Write mode adds below the table one line per change made, and does it: the label, the comment, the close.
+- Write mode adds below the table one line per change made, and does it: Status and Item type, the label, the comment, the close.
 
 Two runs over the same unchanged issues print the same table (Idempotence). Callers name this skill and pass the In; they never restate its steps.
 

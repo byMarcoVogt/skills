@@ -37,6 +37,8 @@ A closed issue stays findable. A repeat report of a Cannot Reproduce bug reopens
 
 ## Type
 
+The field is named **Item type** in the Project: GitHub reserves the name Type for its built-in issue types (Task, Bug, Feature), which a user account cannot rename to these three. Wherever this process says Type, it means Item type.
+
 | Type | What it is |
 |---|---|
 | Roadmap | Direction, not yet a committed piece of work. Gets its own plan when it is due. |
@@ -47,8 +49,9 @@ A plan is a Markdown file in `plans/` plus one tracking issue of Type Plan. The 
 
 ## The Project
 
-- One user project of `byMarcoVogt`, with the fields Status (the six values above, in that order) and Type (the three values above).
-- New issues of both repos are added on their own, with Status Backlog.
-- Every open issue of both repos is in it with a Status.
+- [Workbench](https://github.com/users/byMarcoVogt/projects/1), user project number 1 of `byMarcoVogt`, private, linked to both repos. Read it with `gh project item-list 1 --owner byMarcoVogt`.
+- Fields: Status (the six values above, in that order) and Item type (the three values above). Views: Board (by Status), and one table per Item type (Roadmaps, Plans, Issues).
+- New issues of both repos are added on their own, with Status Backlog: the Project's built-in workflows "Auto-add to project" (one per repo) and "Item added to project" (sets Backlog). Item type of a new issue is set by Triage when it sorts it.
+- Every open issue of both repos is in it with a Status. When the Project started (14.12.2026), each open issue came in with Item type Issue and its Status from its labels: `in-progress` gave In Progress, else `needs-you` gave Draft (it waits for Marco), else `ready` gave Ready, else Backlog.
 
 The labels `ready` and `in-progress` repeat Status from before the Project. They go once the skills read and write Status instead.

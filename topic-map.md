@@ -1,0 +1,22 @@
+# Topic map
+
+Each topic with the one file that owns it, and the slice that owns the row while the Workbench roadmap is built. A topic already here is changed in its file and pointed to from elsewhere; a new topic adds a row. Paths are in this repo unless marked `skills-private`. A path marked planned does not exist yet; the owner who creates it corrects the row.
+
+| Topic | Owning file | Owner |
+|---|---|---|
+| Shared header schema (Intent, Acceptance Criteria, Size, Dependencies) | `process/header.md` (planned) | A1 |
+| States (Status, Type fields, closed reasons) | `process/states.md` (planned) | A1 |
+| Model map, role definitions, fixed role form | `model-map.md` | B3 |
+| Principles (each one, One Home included) | `PRINCIPLES.md` | B3 |
+| Rules files: layers, Overrides | each repo's `AGENTS.md`; global rules in `~/.claude/AGENTS.md` | B3 |
+| Topic map itself | `topic-map.md` | B3 |
+| Effort table, door list | `ship-it/SKILL.md` | A2 |
+| Review rules, reviewer reference | `ship-it/review.md` (planned) | A2 |
+| Gate rules | `.github/pipeline/gate.py` and `ship-it/checks.md` | A2 |
+| Guard: live copy vs worktrees | `.github/pipeline/git_guard.py` | G43 (issue 43, after A2) |
+| Triage contract | `triage/SKILL.md` (planned) | A3 |
+| Nightshift contract | `nightshift/SKILL.md` (planned) | A4 |
+| Run Log fields, helper contract | Run Log helper file (planned) | A5 |
+| Rule log, rule lifecycle | `retro` skill (planned) | A6 |
+| Snippet proposal | skills-private `plans/2026-12-snippets-proposal.md` (planned) | B5 |
+| Eval proposal | skills-private `plans/2026-12-evals-proposal.md` (planned) | B4 |

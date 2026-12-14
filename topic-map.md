@@ -1,6 +1,6 @@
 # Topic map
 
-Each topic with the one file that owns it, and the slice that owns the row while the Workbench roadmap is built. A topic already here is changed in its file and pointed to from elsewhere; a new topic adds a row. Paths are in this repo unless marked otherwise; `ship-it` lives in the owner's private repo until it moves here (phase B1). A path marked planned does not exist yet; the owner who creates it corrects the row.
+Each topic with the one file that owns it, and the slice that owns the row while the Workbench roadmap is built. A topic already here is changed in its file and pointed to from elsewhere; a new topic adds a row. Paths are in this repo unless marked otherwise; `ship-it` and `plan-it` live in `skills/` here since phase B1. A path marked planned does not exist yet; the owner who creates it corrects the row.
 
 | Topic | Owning file | Owner |
 |---|---|---|
@@ -12,10 +12,10 @@ Each topic with the one file that owns it, and the slice that owns the row while
 | Layers: which rule goes where, how Overrides work | `PRINCIPLES.md` (Layers) | B3 |
 | Repo facts and Override lines | each repo's `AGENTS.md`; global rules in `~/.claude/AGENTS.md` | B3 |
 | Topic map itself | `topic-map.md` | B3 |
-| Effort table, door list, how a pull request declares Size and Door | `ship-it/SKILL.md` (Effort scaling) | A2 |
-| Review rules for the builder (who reviews, judging findings) | `ship-it/SKILL.md` (Review) | A2 |
-| Reviewer reference: Review Design, Review Lenses (One Home and Accidental Constraint included), plan review criteria | `ship-it/review.md` | A2 |
-| Gate rules (which evidence a pull request needs, one-way paths, steering files, model map role changes) | `.github/pipeline/rules.py`, called by `gate.py`; described for builders in `ship-it/checks.md` | A2 |
+| Effort table, door list, how a pull request declares Size and Door | `skills/ship-it/SKILL.md` (Effort scaling) | A2 |
+| Review rules for the builder (who reviews, judging findings) | `skills/ship-it/SKILL.md` (Review) | A2 |
+| Reviewer reference: Review Design, Review Lenses (One Home and Accidental Constraint included), plan review criteria | `skills/ship-it/review.md` | A2 |
+| Gate rules (which evidence a pull request needs, one-way paths, steering files, model map role changes) | `.github/pipeline/rules.py`, called by `gate.py`; described for builders in `skills/ship-it/checks.md` | A2 |
 | Guard: live copy vs worktrees | `.github/pipeline/git_guard.py` | G43 (issue 43, after A2) |
 | Triage contract (input, output, verdicts, Status seam) | `skills/triage/SKILL.md` | A3 |
 | Nightshift contract | `nightshift/SKILL.md` (planned) | A4 |

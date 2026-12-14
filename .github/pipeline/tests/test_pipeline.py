@@ -525,6 +525,16 @@ class GuardAppWorktrees(unittest.TestCase):
         self.assertIsNotNone(self.deny(f"cd {self.plain} && rm notes.txt", cwd="C:/elsewhere"))
         self.assertIsNotNone(self.deny(f"rm -rf {self.root}/.claude", cwd="C:/elsewhere"))
 
+    def test_a_command_that_leaves_the_apps_worktree_is_judged_where_it_lands(self):
+        # review findings on PR 73: a relative step out of the worktree reaches the live copy
+        self.assertIsNotNone(self.deny(f"cd {self.tree} && rm -rf ../just-a-folder", cwd="C:/elsewhere"))
+        self.assertIsNotNone(self.deny(f"cd {self.tree} && rm -rf ../../../x.txt", cwd="C:/elsewhere"))
+        self.assertIsNotNone(self.deny("cd ../../.. && git add -A", cwd=self.tree))
+        self.assertIsNotNone(self.deny(f"git archive -o {self.root}/snap.zip HEAD", cwd=self.tree))
+        self.assertIsNotNone(self.deny("git archive -o ../../../snap.zip HEAD", cwd=self.tree))
+        self.assertIsNone(self.deny("git archive -o snap.zip HEAD", cwd=self.tree))
+        self.assertIsNone(self.deny("cd sub && git add -A && cd .. && rm -rf build", cwd=self.tree))
+
 
 LIVE, PRIV = "C:/Claude/skills", "C:/Claude/skills-private"
 

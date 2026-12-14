@@ -26,7 +26,8 @@ READ_ONLY = {"status", "log", "diff", "show", "fetch", "pull", "worktree", "bran
              "show-ref", "archive"}     # archive writes to stdout or to its -o file; an -o inside a live clone is denied
 GIT =re.compile(r"""\bgit(?:\.exe)?(?P<opts>(?:\s+(?:-c\s+\S+|-C\s+(?:"[^"]*"|'[^']*'|\S+)|--[a-z-]+(?:=\S+)?))*)\s+(?P<sub>[a-z][a-z-]*)""")
 DASH_C = re.compile(r"""-C\s+("[^"]*"|'[^']*'|\S+)""")
-CD = re.compile(r"""\b(?:cd|pushd|set-location|sl|chdir)\s+(?:/d\s+)?("[a-z]:/[^"]*"|'[a-z]:/[^']*'|[a-z]:/[^\s;&|)]*)""")
+CD = re.compile(r"""\b(?:cd|pushd|set-location|sl|chdir)\s+(?:/d\s+)?("[^"]*"|'[^']*'|[^\s;&|)]+)""")
+DRIVE = re.compile(r"[a-z]:/")
 # a removal word on its own (not inside a name like route-move); 'git rm' and 'git mv' are judged per call
 REMOVE = re.compile(r"(?<![\w.-])(rm|rmdir|rd|del|erase|remove-item|ri|move-item|mv|move|ren|rename-item)(?![\w.-])")
 GIT_BEFORE = re.compile(r"\bgit(?:\.exe)?(?:\s+-[cC]\s+\S+)*\s+$")
@@ -178,10 +179,21 @@ def decide(payload: dict, cfg: dict) -> str | None:
         if re.search(pattern, command):
             return reason
 
+    def moved(text: str) -> tuple[str, bool]:
+        """The folder after the cds in this text, from the session's folder, and whether any cd counted. An absolute
+        cd sets it, a relative one (cd .., cd sub) walks from it; a cd to ~ or a variable is not followed."""
+        here, any_cd = norm(cwd), False
+        for c in CD.finditer(norm(text)):
+            to = c.group(1).strip("\"'")
+            if DRIVE.match(to):
+                here, any_cd = posixpath.normpath(to), True
+            elif re.match(r"[\w.]", to):
+                here, any_cd = posixpath.normpath(here.rstrip("/") + "/" + to), True
+        return here, any_cd
+
     def folder(start: int) -> str:
-        """The last absolute cd before this point, else the session's folder."""
-        moves = [c.group(1).strip("\"'") for c in CD.finditer(norm(raw[:start]))]
-        return moves[-1] if moves else cwd
+        """The folder a call at this point runs in."""
+        return moved(raw[:start])[0]
 
     for m in GIT.finditer(raw):
         target = DASH_C.search(m.group("opts"))
@@ -197,7 +209,7 @@ def decide(payload: dict, cfg: dict) -> str | None:
         on_live = on_live_copy(where)
         sub = m.group("sub")
         out = OUTPUT.search(call) if sub == "archive" else None
-        if on_live and out:     # an archive written into the live clone would change it
+        if out and any(inside(where, p) for p in live):     # an archive written into the live clone would change it
             path = norm(out.group(1).strip("\"'"))
             path = path if ABSOLUTE.match(path) else posixpath.normpath(norm(where).rstrip("/") + "/" + path)
             on_live = on_live_copy(path)
@@ -211,10 +223,11 @@ def decide(payload: dict, cfg: dict) -> str | None:
         r = next((r for r in REMOVE.finditer(s.group(0)) if not GIT_BEFORE.search(s.group(0)[:r.start()])), None)
         if not r:
             continue
-        moves = [c.group(1).strip("\"'") for c in CD.finditer(command[:s.start()])]   # a cd into a live folder first
+        here, any_cd = moved(command[:s.start()])     # a cd into a live folder first
         words = re.sub(r"-(erroraction|ea|warningaction|wa)\s+\S+|\S*>\S*", " ", s.group(0)[r.end():]).split()
-        relative = [a for a in words if not a.startswith("-") and not ABSOLUTE.match(a.strip("\"'"))]
-        after_cd = moves and (on_live_copy(moves[-1]) or any(inside(moves[-1], x) for x in linked)) and (relative or not words)
+        relative = [a.strip("\"'") for a in words if not a.startswith("-") and not ABSOLUTE.match(a.strip("\"'"))]
+        targets = [posixpath.normpath(here.rstrip("/") + "/" + a) for a in relative] or ([] if words else [here])
+        after_cd = any_cd and any(on_live_copy(t) or any(inside(t, x) for x in linked) for t in targets)
         if any(re.search(p, s.group(0)) for p in live_path) or after_cd:
             return "Deleting or moving a live skill folder or its link is the owner's call."
     return None

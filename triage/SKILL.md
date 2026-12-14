@@ -43,21 +43,21 @@ The states, their moves and the closed cases are in `process/states.md`, the hea
 Go in this order; the first that fits decides.
 
 1. **Already done.** A merged change fixed it: `completed`, `done-by` that change. Check the change, do not trust the issue's word.
-2. **Duplicate or repeat.** Same cause as another issue, open or closed, not only the same words. The leading issue is the oldest open one of the group. The others close as not planned with `of #<L>`, and what they add goes to the lead as one comment. A repeat of a closed `cannot-reproduce` or `not-planned` issue reopens the old one as lead, and it is judged again with the new report.
+2. **Duplicate or repeat.** Same cause as another issue, open or closed, not only the same words. The leading issue is the oldest open one of the group. The others are `duplicate`, `of #<L>`, and close as not planned, and what they add goes to the lead as one comment. A repeat of a closed `cannot-reproduce` or `not-planned` issue reopens the old one as lead, and it is judged again with the new report.
 3. **Not planned.** Out of scope for the repo, or an edge case with no realistic case as `ship-it` judges findings. Only for issues an agent filed: an issue the owner filed or named stays a yes, and Triage only gives it its state (`ship-it` says how to tell who filed it).
 4. **Header.** Any of the four fields missing: `Backlog`, `missing:` with their keys. A bug may lack Acceptance Criteria: its reproduction fills them, so it goes on to step 5. Write mode comments what is missing, with a proposed value for each, and leaves the fields to whoever filed it.
-5. **Bug.** Something that worked or should work does not: reproduce it before any other verdict (below).
-6. **Draft.** Size Large, or a one-way door as `ship-it` names it, whoever filed it and whatever its size: `large` or `one-way`. A choice only the owner can make also needs a plan: `owner-choice`. Write mode names in its comment what the plan must settle.
+5. **Bug.** Behaviour the code or text already promises fails (a wish for new behaviour is not a bug): reproduce it before any other verdict (below).
+6. **Draft.** Size Large, or a one-way door as `ship-it` names it, whoever filed it and whatever its size. A choice only the owner can make also needs a plan. The reason is the first that fits: `one-way`, `large`, `owner-choice`. Write mode names in its comment what the plan must settle.
 7. **Ready.** Small, two-way, header complete, and for a bug its reproduction stored: `small-two-way`, or for a bug `reproduced:` with the test.
 
 ## Reproduce a bug
 
 The reproduction is the fix's Definition of Done (Test Oracle, Oracle First): no bug goes to Ready without one.
 
-1. In a scratch worktree at the default branch's newest commit, follow the steps of the report as written, on the version it names if it names one. Run, do not only read.
+1. In a scratch worktree at the default branch's newest commit, follow the steps of the report as written, or on the commit, tag or branch the report names. Run, do not only read.
 2. **Cannot attempt** (Environment Constraint): a tool, login, data or machine is missing. That is not a failed reproduction: `Backlog`, `cannot-attempt:` with what is missing, and in write mode the comment says what would make it runnable.
 3. **Not reproduced:** the steps run and the fault does not show. `cannot-reproduce`, `not-reproduced`. Write mode closes it with reason "not planned", adds the label `cannot-reproduce`, and comments the commands run and their output.
-4. **Reproduced:** write the smallest test in the repo's own test framework, in the folder that holds the tests of the faulty code: file `test_repro_<N>` and test `test_repro_<N>` in the framework's naming, so a second run names the same test. It fails on the bug. Mark it as an expected failure so the suite stays green until the fix: `@unittest.expectedFailure`, `@pytest.mark.xfail(strict=True)`, or the framework's mark that turns red once the test passes. A comment at the marker names the issue and says the fix removes the marker. Check both ways: the suite is green with the marker, and red without it (Mutation).
+4. **Reproduced:** write the smallest test in the repo's own test framework, in the folder that holds the tests of the faulty code: a file `test_repro_<N>` with one test `test_repro_<N>`, in the framework's naming, so a second run names the same test. It fails on the bug. Mark it as an expected failure so the suite stays green until the fix: `@unittest.expectedFailure`, `@pytest.mark.xfail(strict=True)`, or the framework's mark that turns red once the test passes. A comment at the marker names the issue and says the fix removes the marker. Check both ways: the suite is green with the marker, and red without it (Mutation).
    Where the fault is in instructions, not code, a fresh agent that follows them is the run, and the reproduction is kept as a case in the skill's `cases/`, not as a test.
 
 **Storing it (write mode).** The test is written into the issue's Acceptance Criteria: "`<test id>` passes with its expected-failure marker removed." Then it lands:
@@ -65,7 +65,7 @@ The reproduction is the fix's Definition of Done (Test Oracle, Oracle First): no
 - inside `ship-it`'s build of that same issue: as the first commit of that build, which removes the marker with the fix
 - otherwise: as its own pull request that only adds the test, carried to the merge by `ship-it` like any change of its paths
 
-The verdict line names the test as `<path>::<name>`. A dry run reproduces too, in the scratch worktree, and names the test it would store; it keeps nothing.
+`<test id>` is `<file path>::test_repro_<N>`, whatever the framework. A dry run reproduces too, in the scratch worktree, and names the test it would store; it keeps nothing.
 
 ## Writing
 

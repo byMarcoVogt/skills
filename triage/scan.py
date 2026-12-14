@@ -95,6 +95,7 @@ def main(argv=None) -> int:
     ap.add_argument("--issue", type=int, action="append", help="only these issues (repeatable)")
     ap.add_argument("--closed", action="store_true", help="closed issues too, to find repeats and duplicates")
     args = ap.parse_args(argv)
+    sys.stdout.reconfigure(encoding="utf-8")
     issues = fetch(args.repo, args.closed)
     if args.issue:
         issues = [i for i in issues if i["number"] in set(args.issue)]

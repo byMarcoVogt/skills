@@ -2,7 +2,7 @@
 name: nightshift
 description: "Use when everything in Ready should be built in one unattended night: Triage per repo, then ship-it per item in the order of their Dependencies, parking what cannot go on, ending with a report. Started headless by its launcher (nightshift.py run), or shown first as a dry run (nightshift.py plan). Not for one item: that is ship-it alone."
 metadata:
-  version: "0.1.0"
+  version: "0.2.0"
 ---
 
 # nightshift

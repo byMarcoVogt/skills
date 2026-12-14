@@ -9,6 +9,7 @@ import sys
 import tempfile
 import textwrap
 import unittest
+from unittest import mock
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -386,7 +387,10 @@ class Homes(unittest.TestCase):
             """), encoding="utf-8")
             cfg = tmp / "cfg.json"
             cfg.write_text(json.dumps({"repos": [{"slug": A, "path": str(tmp)}]}), encoding="utf-8")
-            env = dict(os.environ, NIGHTSHIFT_GH=json.dumps([sys.executable, str(fake_gh)]), NIGHTSHIFT_CLAUDE=str(tmp / "no-such-claude"))
+            fake_sweep = tmp / "fake_sweep.py"
+            fake_sweep.write_text("import sys; print('- left: C:/t/x (x): no PR', ' '.join(sys.argv[1:]))", encoding="utf-8")
+            env = dict(os.environ, NIGHTSHIFT_GH=json.dumps([sys.executable, str(fake_gh)]), NIGHTSHIFT_CLAUDE=str(tmp / "no-such-claude"),
+                       NIGHTSHIFT_SWEEP=json.dumps([sys.executable, str(fake_sweep)]))
             p = subprocess.run([sys.executable, str(HERE.parent / "nightshift.py"), "plan", "--config", str(cfg),
                                 "--dir", str(tmp / "night")], capture_output=True, text=True, env=env,
                                encoding="utf-8")
@@ -396,6 +400,24 @@ class Homes(unittest.TestCase):
             self.assertIn("WORKBENCH_PRESENCE=absent", p.stdout)
             self.assertFalse((tmp / "wrote.txt").exists(), "a dry run writes nothing on GitHub")
             self.assertFalse((tmp / "night").exists(), "a dry run writes no night folder")
+            self.assertIn("## Worktrees (dry run, nothing removed)", p.stdout)
+            self.assertIn(f"- left: C:/t/x (x): no PR sweep --repo {A}", p.stdout, "a plan sweeps without --write")
+
+    def test_sweep_lines_for_the_report(self):
+        """A run sweeps with --write and only tonight's repos; a sweep that fails is a line, never a stop."""
+        with tempfile.TemporaryDirectory() as tmp:
+            fake = Path(tmp) / "fake.py"
+            fake.write_text("import os, sys; print('- removed: x', ' '.join(sys.argv[1:]), "
+                            "os.environ['SKILL_PIPELINE_CONFIG'])", encoding="utf-8")
+            with mock.patch.dict(os.environ, NIGHTSHIFT_SWEEP=json.dumps([sys.executable, str(fake)])):
+                self.assertEqual(ns.sweep_worktrees("cfg.json", ["o/a", "o/b"], write=True),
+                                 ["- removed: x sweep --write --repo o/a --repo o/b cfg.json"])
+            fake.write_text("import sys; print('- left: y'); sys.exit('boom')", encoding="utf-8")
+            with mock.patch.dict(os.environ, NIGHTSHIFT_SWEEP=json.dumps([sys.executable, str(fake)])):
+                self.assertEqual(ns.sweep_worktrees("c", [], write=False),
+                                 ["- left: y", "- the sweep failed (code 1): boom"])
+            with mock.patch.dict(os.environ, NIGHTSHIFT_SWEEP=str(Path(tmp) / "no-such-program")):
+                self.assertIn("the sweep did not run", ns.sweep_worktrees("c", [], write=False)[0])
 
 
 if __name__ == "__main__":

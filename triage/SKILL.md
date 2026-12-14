@@ -29,13 +29,14 @@ Two runs over the same unchanged issues print the same table (Idempotence). Call
 
 The states, their moves and the closed cases are in `process/states.md`, the header in `process/header.md`, both in this repo. Triage makes these moves: Backlog to Ready, Backlog to Draft, and closes without a build.
 
-**Status seam.** Until the GitHub Project exists, write mode sets Status through labels: Ready is `ready`, Draft is `needs-you` (a plan and the owner's approval come next), Backlog is neither. Issues with `in-progress` are left alone. When the Project exists, only this paragraph changes: the label becomes the Status field.
+**Status and Item type.** Write mode moves the issue in the Project that `process/states.md` names: `gh project item-add` (it returns the item when it is already in), then `gh project item-edit` for Status, and for Item type when the issue leaves Backlog: `Issue` for Ready, `Plan` for Draft (the issue becomes the plan's tracking issue). Field and option ids come from `gh project field-list <number> --owner <owner> --format json`. Until the skills read Status instead of labels, write mode also sets the label: Ready is `ready`, Draft is `needs-you`, Backlog neither. Issues In Progress or In Review, or with `in-progress`, are left alone. Without the token scope `project`, write mode sets the labels only and says so below the table.
 
 ## Read first
 
 1. `python scan.py --repo <owner/name> --closed` (beside this file). Per issue it gives the header with missing fields, who filed it, the last verdict and whether the issue changed since. It is the only source for those facts.
-2. The plans in `plans/` and their tracking issues, so an issue a plan already covers is found.
-3. The repo's `AGENTS.md`, for its Overrides and what only the owner decides there.
+2. Each issue's Status in the Project: `gh project item-list <number> --owner <owner> --format json` (keys `status`, `item type`).
+3. The plans in `plans/` and their tracking issues, so an issue a plan already covers is found.
+4. The repo's `AGENTS.md`, for its Overrides and what only the owner decides there.
 
 **Incremental Triage.** An issue whose verdict is there and `changed` is false keeps it, read from the marker: ` (kept)`, no new reading. Only new and changed issues are judged in full. Closed issues with a verdict stay in the reading as the index, so a repeat is noticed. When there are more new issues than one context reads well, `role: bulk-read` agents read them in groups and return per issue what they checked and what they guess, apart. The verdicts stay yours.
 
@@ -70,7 +71,7 @@ The reproduction is the fix's Definition of Done (Test Oracle, Oracle First): no
 
 ## Writing
 
-Only in write mode, and only these: the Status labels above, the label `cannot-reproduce`, closing with reason "not planned" or "completed", reopening for a repeat, one comment per issue and run, the test of a reproduced bug and its Acceptance Criteria line. Nothing else in an issue is changed.
+Only in write mode, and only these: Status and Item type in the Project, the labels above, the label `cannot-reproduce`, closing with reason "not planned" or "completed", reopening for a repeat, one comment per issue and run, the test of a reproduced bug and its Acceptance Criteria line. Nothing else in an issue is changed.
 
 Every comment starts with the hidden marker that the next run reads, with the body hash `scan.py` printed after any edit of the body:
 

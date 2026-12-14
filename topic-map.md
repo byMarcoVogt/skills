@@ -16,7 +16,7 @@ Each topic with the one file that owns it, and the slice that owns the row while
 | Review rules, reviewer reference | `ship-it/review.md` (planned) | A2 |
 | Gate rules | `.github/pipeline/gate.py` and `ship-it/checks.md` | A2 |
 | Guard: live copy vs worktrees | `.github/pipeline/git_guard.py` | G43 (issue 43, after A2) |
-| Triage contract | `triage/SKILL.md` (planned) | A3 |
+| Triage contract (input, output, verdicts, Status seam) | `triage/SKILL.md` | A3 |
 | Nightshift contract | `nightshift/SKILL.md` (planned) | A4 |
 | Run Log fields, helper contract | Run Log helper file (planned) | A5 |
 | Rule log, rule lifecycle | `retro` skill (planned) | A6 |

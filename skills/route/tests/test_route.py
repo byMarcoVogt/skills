@@ -1,6 +1,6 @@
 """Route against a stand-in that replays output recorded from real calls. No model is called.
 
-    python -m unittest discover -s route/tests
+    python -m unittest discover -s tests        (from this skill's folder)
 """
 import contextlib
 import importlib.util
@@ -706,8 +706,11 @@ class MapPlaces(Base):
 class Privacy(unittest.TestCase):
     """Done-when 19: no name and no machine-local path in route's files (a mechanical part of the read)."""
     def test_no_names_or_machine_paths(self):
-        bad = re.compile("|".join([r"[A-Za-z]:[/\\]+(?:Users|Clau" + "de)\\b", "/home/[a-z]", "/Users/[A-Za-z]",
-                                   "Leno" + "vo", "Mar" + "co", "Vo" + "gt", r"AppData[/\\]"]))
+        # generic patterns here; the owner's own words (names, folder names) come from ROUTE_PRIVATE_WORDS
+        # (comma-separated) on the owner's machine, so this public file does not list them
+        words = [re.escape(w.strip()) for w in os.environ.get("ROUTE_PRIVATE_WORDS", "").split(",") if w.strip()]
+        bad = re.compile("|".join([r"[A-Za-z]:[/\\]+Users\b", "/home/[a-z]", "/Users/[A-Za-z]",
+                                   r"AppData[/\\]"] + words))
         for path in HERE.parent.rglob("*"):
             if path.is_file() and path.suffix in (".py", ".md", ".json", ".jsonl", ".txt") \
                     and "__pycache__" not in path.parts:

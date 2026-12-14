@@ -20,11 +20,12 @@ EVIDENCE_KINDS = ("review", "qa")
 RESULTS = {"review": ("done", "pass", "fail"), "qa": ("pass", "skipped", "fail")}
 PROTECTED = (".github/",)            # the checks that judge a PR, the guards and shared CI: one-way by their paths
 # The root files that steer every agent: a change to one needs evidence like a skill change, by the row its Size
-# and Door declare. The model map decides who checks, so a change to who fills a role is one-way by its content.
+# and Door declare. The model map decides who checks and at which effort, so a change to who fills a role, or at
+# which effort, is one-way by its content.
 MODEL_MAP = "model-map.md"
 STEERING_FILES = (MODEL_MAP, "AGENTS.md", "PRINCIPLES.md", "topic-map.md")
 STEERING_DIRS = ("process/",)
-ROLE_CELLS = ("use", "if unavailable")   # the model map's columns that say which model fills a role
+ROLE_CELLS = ("use", "effort", "if unavailable")   # the model map's columns that say who fills a role, how hard
 # Effort scaling (its table lives in ship-it/SKILL.md): a pull request declares its Size and its door in its body,
 # one line each, "Size: Small" and "Door: two-way". The gate trusts that declaration only for paths it does not
 # decide itself: a change under PROTECTED is one-way whatever the body says.
@@ -139,10 +140,10 @@ def steering_files(paths: list[str]) -> list[str]:
 
 
 def model_roles(text: str | None) -> dict[str, tuple[str, ...]]:
-    """{role: (Use, If unavailable)} as route reads the model map: the first Markdown table in the file only, the
-    role name without backticks and spaces, its first row wins. Cells are lower-cased with spaces collapsed. A map
-    whose first table has no Role, Use and If unavailable columns reads as no roles, so a PR that breaks the table
-    or puts another table above it changes every role, as it does for route."""
+    """{role: (Use, Effort, If unavailable)} as route reads the model map: the first Markdown table in the file only,
+    the role name without backticks and spaces, its first row wins. Cells are lower-cased with spaces collapsed. A map
+    whose first table has no Role, Use, Effort and If unavailable columns reads as no roles, so a PR that breaks the
+    table or puts another table above it changes every role, as it does for route."""
     roles, head = {}, None
     for line in (text or "").splitlines():
         if not line.strip().startswith("|"):
@@ -162,8 +163,8 @@ def model_roles(text: str | None) -> dict[str, tuple[str, ...]]:
 
 
 def role_changes(base: str | None, head: str | None) -> list[str]:
-    """The roles whose Use or If unavailable cell differs between two versions of the model map, added or removed
-    roles included."""
+    """The roles whose Use, Effort or If unavailable cell differs between two versions of the model map, added or
+    removed roles included."""
     old, new = model_roles(base), model_roles(head)
     return sorted(r for r in set(old) | set(new) if old.get(r) != new.get(r))
 
@@ -179,13 +180,14 @@ def small_two_way(body: str | None) -> bool:
 
 def review_reason(paths: list[str], body: str | None, roles: list[str] = ()) -> str | None:
     """Why this PR needs a review entry, or None when its QA entry is enough (Small, two-way, no one-way path, no
-    change to who fills a role). roles: the roles the PR changes in the model map (see role_changes)."""
+    change to who fills a role or at which effort). roles: the roles the PR changes in the model map (see
+    role_changes)."""
     hit = protected_files(paths)
     if hit:
         return f"{hit[0]} is under .github/, which is one-way by its path whatever size the PR declares"
     if roles:
-        return (f"{MODEL_MAP} changes who fills the role {roles[0]}, which is one-way by its content whatever "
-                "the PR declares")
+        return (f"{MODEL_MAP} changes who fills the role {roles[0]} or at which effort, which is one-way by its "
+                "content whatever the PR declares")
     if not small_two_way(body):
         return "the PR does not declare 'Size: Small' and 'Door: two-way', so it takes the Large row"
     return None

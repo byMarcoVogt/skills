@@ -390,7 +390,7 @@ MAP = """# Model map
 
 class SteeringFiles(unittest.TestCase):
     """Issue 66: the root files that steer every agent need evidence by their declared row, and a model map change
-    to who fills a role is one-way by its content."""
+    to who fills a role, or at which effort (owner, 14.12.2026), is one-way by its content."""
     SMALL = "Size: Small\nDoor: two-way\n"
 
     def evidence(self, paths, body, roles, *kinds):
@@ -411,9 +411,9 @@ class SteeringFiles(unittest.TestCase):
         self.assertEqual(rules.steering_files(["README.md", "CLAUDE.md", "skills/demo/AGENTS.md", "docs/model-map.md",
                                                "processes/x.md"]), [])
 
-    def test_model_roles_reads_use_and_if_unavailable(self):
+    def test_model_roles_reads_use_effort_and_if_unavailable(self):
         roles = rules.model_roles(MAP)
-        self.assertEqual(roles["review"], ("gpt-6.2-sol", "opus-5.5 medium, not the builder"))
+        self.assertEqual(roles["review"], ("gpt-6.2-sol", "medium", "opus-5.5 medium, not the builder"))
         self.assertEqual(set(roles), {"review", "qa", "(default)"})
 
     def test_a_change_to_use_or_if_unavailable_is_a_role_change(self):
@@ -423,9 +423,27 @@ class SteeringFiles(unittest.TestCase):
         self.assertEqual(rules.role_changes(MAP, added), ["bulk-read"])
         self.assertEqual(rules.role_changes(added, MAP), ["bulk-read"])
 
-    def test_wording_effort_and_spacing_are_not_role_changes(self):
+    def test_a_change_to_effort_is_a_role_change(self):
+        self.assertEqual(rules.role_changes(MAP, MAP.replace("| opus-5.5 | medium |", "| opus-5.5 | high |")), ["qa"])
+        self.assertEqual(rules.role_changes(MAP, MAP.replace("| gpt-6.2-sol | medium |", "| gpt-6.2-sol | low |")),
+                         ["review"])
+        self.assertEqual(rules.role_changes(MAP, MAP.replace("| gpt-6.2-sol | medium |", "| gpt-6.2-sol |  Medium  |")),
+                         [])                                        # case and spacing alone are no change
+
+    def test_an_effort_change_needs_a_review_whatever_it_declares(self):
+        roles = rules.role_changes(MAP, MAP.replace("| gpt-6.2-sol | medium |", "| gpt-6.2-sol | high |"))
+        ok, text = self.evidence(["model-map.md"], self.SMALL, roles, "qa")
+        self.assertFalse(ok)                                        # the case it must refuse: Small two-way, qa only
+        self.assertIn("at which effort", text)
+        self.assertTrue(self.evidence(["model-map.md"], self.SMALL, roles, "review", "qa")[0])
+
+    def test_a_map_without_an_effort_column_changes_every_role(self):
+        no_effort = "\n".join("|".join(c for i, c in enumerate(l.split("|")) if i != 4) if l.startswith("|") else l
+                              for l in MAP.splitlines())
+        self.assertEqual(rules.role_changes(MAP, no_effort), ["(default)", "qa", "review"])
+
+    def test_wording_and_spacing_are_not_role_changes(self):
         self.assertEqual(rules.role_changes(MAP, MAP.replace("Reads the diff", "Reads the diff and the criteria")), [])
-        self.assertEqual(rules.role_changes(MAP, MAP.replace("| opus-5.5 | medium |", "| opus-5.5 | high |")), [])
         self.assertEqual(rules.role_changes(MAP, MAP.replace("| gpt-6.2-sol |", "|  GPT-6.2-sol  |")), [])
         self.assertEqual(rules.role_changes(MAP, MAP + "\nA new paragraph.\n"), [])
 

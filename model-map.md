@@ -1,6 +1,6 @@
 # Model map
 
-Which model fills which role, at which effort, and what happens when it is not available. The one home for that question: no skill names a model or an effort, skills name a role and this file fills it. Rows confirmed by the owner on 14.12.2026; agents propose changes in a pull request, the owner approves them.
+Which model fills which role, at which effort, and what happens when it is not available. The one home for that question: no skill names a model or an effort, skills name a role and this file fills it. One exception (the owner, 14.12.2026): a skill may name a model where the model is what it measures or prices, as `cost-dashboard` does (also when it runs as observability), never to say who does the work. Rows confirmed by the owner on 14.12.2026; agents propose changes in a pull request, the owner approves them.
 
 | Role | Does | Does not | Use | Effort | If unavailable |
 |---|---|---|---|---|---|

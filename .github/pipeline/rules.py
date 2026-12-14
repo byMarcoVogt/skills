@@ -152,7 +152,8 @@ def model_roles(text: str | None) -> dict[str, tuple[str, ...]]:
                 cols = [cells.index("role")] + [cells.index(c) for c in ROLE_CELLS]
             continue
         if len(cells) > max(cols) and not set("".join(cells)) <= set("-: "):
-            roles[cells[cols[0]].strip("`* ")] = tuple(cells[i] for i in cols[1:])
+            # the first row of a role wins, as route reads it: a second row below it changes nothing
+            roles.setdefault(cells[cols[0]].strip("`* "), tuple(cells[i] for i in cols[1:]))
     return roles
 
 

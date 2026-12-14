@@ -429,6 +429,13 @@ class SteeringFiles(unittest.TestCase):
         self.assertEqual(rules.role_changes(MAP, MAP.replace("| gpt-6.2-sol |", "|  GPT-6.2-sol  |")), [])
         self.assertEqual(rules.role_changes(MAP, MAP + "\nA new paragraph.\n"), [])
 
+    def test_a_duplicate_role_row_counts_as_route_reads_it(self):
+        # route takes the first row of a role: a copy above the real row changes who fills it, one below does not
+        row = "| review | Reads the diff | gpt-6.2-sol | medium | opus-5.5 medium, not the builder |\n"
+        copy = "| review | Reads the diff | opus-5.5 | medium | opus-5.5 medium, not the builder |\n"
+        self.assertEqual(rules.role_changes(MAP, MAP.replace(row, copy + row)), ["review"])
+        self.assertEqual(rules.role_changes(MAP, MAP.replace(row, row + copy)), [])
+
     def test_a_broken_or_removed_table_changes_every_role(self):
         self.assertEqual(rules.role_changes(MAP, MAP.replace("If unavailable", "Fallback")), ["(default)", "qa", "review"])
         self.assertEqual(rules.role_changes(MAP, None), ["(default)", "qa", "review"])

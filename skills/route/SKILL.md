@@ -3,7 +3,7 @@ name: route
 description: "Use when the user or a skill wants another model to do something and hand the result back: GPT through Codex, or Claude as an outsider, by model name or by a role from the model map. Covers a second opinion, feedback, a bug check, an audit, a draft or web research, also when the user says GPT, Codex or another model, asked in words or with /route <model or role> <task>. Also continues a labelled thread, lists the models and shows the usage that is left."
 argument-hint: "<model or role> <task>"
 metadata:
-  version: "4.3.0"
+  version: "4.4.0"
 ---
 
 # route
@@ -13,6 +13,8 @@ Hands a task to another model and brings its answer back as one JSON object. One
 Write every call out in full: `python -I <folder>/route.py`, where `<folder>` is the absolute path of this skill's folder (the base directory Claude Code names when it loads this skill), in Bash or PowerShell. A permission rule can allow that exact form; a shell variable in its place asks each time.
 
 Never call the Codex or the Claude command line directly: the guard hook (`guard_hook.py` here) refuses it, and only route records the run and runs the model you named. The hook reads the whole command, so a brief that quotes such a command line goes in a file (`--brief`), not in `--text`.
+
+**Spike exception.** A spike that must test Claude Code itself (a hook, a subagent) in a real headless run can get one folder in which the guard lets a Claude start through. Only the owner opens it: set `ROUTE_GUARD_SPIKE_DIR` to an absolute folder in the environment Claude Code starts with (the `env` block of the user settings, or the shell that starts it), then start a new session. Only a run in print mode (`-p`) passes, and only when its folder exists and lies under that folder (links resolved): start the command with one `cd <folder> &&` (or `Set-Location <folder>;`), or run it with the session already there. It is refused if the command changes folder again, or carries `--add-dir`, `--dangerously-skip-permissions` or `bypassPermissions`. Codex stays refused there too, and such a run is not recorded. Remove the variable when the spike is done, and start a new session: a running session keeps the value it started with.
 
 ## When route, when a subagent
 

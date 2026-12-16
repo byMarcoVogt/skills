@@ -5,6 +5,7 @@ Hands a task to another model (GPT through the Codex command line, or Claude as 
 - How an agent uses it: `SKILL.md`. Input and output: the contract at the top of `route.py`. From Codex: `codex.md`.
 - Providers are optional: without Codex installed, Claude calls still work, and a GPT call reports `unavailable` (with the role's backup when called by role).
 - The guard hook `guard_hook.py` (a Claude Code PreToolUse hook) refuses direct starts of the Codex and Claude command lines, so every run goes through route and is recorded.
+  For a spike that must test Claude Code itself, the owner can name one folder in `ROUTE_GUARD_SPIKE_DIR`, inside which a headless Claude run passes. SKILL.md (Spike exception) says how.
 - Tests: `python -m unittest discover -s tests`, against a stand-in that replays recorded output; no model is called.
 
 **What leaves the machine:** the brief, and whatever the receiver reads in the project folder (nothing with `--blind`), go to the provider you named, on your own Codex or Claude login; the receiver's web searches and page fetches go to the web. Run records stay local.

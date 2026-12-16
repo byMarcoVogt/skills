@@ -8,6 +8,8 @@ import io
 import json
 import os
 import re
+import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -426,6 +428,66 @@ class Guard(unittest.TestCase):
                         f"grep -F '({c} is optional)' README.md", f"cat > n.md <<EOF\n{c} hi\nEOF\nls",
                         f"{c} = 3", "Claude wrote this line", f"npx {c}-tool"):
             self.assertIsNone(self.deny(command), command)
+
+    def test_issue119_spike_folder_lets_a_headless_run_through(self):
+        c = "cla" + "ude"
+        tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, tmp, True)
+        for sub in ("spikes/p1", "spikes/p 1", "spikes-evil", "other", "repo"):
+            (tmp / sub).mkdir(parents=True)
+        s, repo, other = (tmp / "spikes").as_posix(), (tmp / "repo").as_posix(), (tmp / "other").as_posix()
+        bash = ("/" + s[0].lower() + s[2:]) if s[1:2] == ":" else s                 # Git Bash's /c/... form
+        run = lambda command, tool="Bash", cwd=repo: guard_hook.decide(               # noqa: E731
+            {"tool_name": tool, "tool_input": {"command": command}, "cwd": cwd})
+        with mock.patch.dict(os.environ, {"ROUTE_GUARD_SPIKE_DIR": ""}):
+            self.assertIsNotNone(run(f"cd {s}/p1 && {c} -p hi"))                     # empty: refused as today
+        with mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("ROUTE_GUARD_SPIKE_DIR", None)
+            self.assertIsNotNone(run(f"cd {s}/p1 && {c} -p hi"))                     # unset: refused as today
+            self.assertIsNotNone(run(f"{c} -p hi", cwd=s))
+            self.assertIsNotNone(run(f"ROUTE_GUARD_SPIKE_DIR={s} {c} -p hi", cwd=s))  # the command cannot set it
+        for root in (s, bash, s.upper().replace("/", "\\")):                         # any spelling of the folder
+            with mock.patch.dict(os.environ, {"ROUTE_GUARD_SPIKE_DIR": root}):
+                for command, tool in ((f"cd {s}/p1 && {c} -p hi", "Bash"),
+                                      (f'cd "{s}/p 1" && {c} -p hi', "Bash"),
+                                      (f"cd {bash}/p1 && {c} --print hi", "Bash"),
+                                      (f"Set-Location {s}/p1; {c} -p hi", "PowerShell"),
+                                      (f"Set-Location -LiteralPath '{s.upper()}/P1'; {c} -p hi", "PowerShell")):
+                    self.assertIsNone(run(command, tool), (root, command))
+                self.assertIsNone(run(f"{c} -p hi", cwd=s + "/p1"), root)
+                self.assertIsNone(run(f"cd p1 && {c} -p hi", cwd=bash), root)          # relative under the folder
+        link = tmp / "spikes" / "link"
+        if os.name == "nt":
+            linked = subprocess.run(["cmd", "/c", "mklink", "/J", str(link), str(tmp / "other")],
+                                    capture_output=True).returncode == 0
+        else:
+            os.symlink(tmp / "other", link)
+            linked = True
+        with mock.patch.dict(os.environ, {"ROUTE_GUARD_SPIKE_DIR": s}):
+            refused = [(f"{c} -p hi", repo),                                           # outside, no cd
+                       (f"cd {s}/../other && {c} -p hi", repo),
+                       (f"cd {other} && {c} -p hi", s),
+                       (f"cd {s} && cd .. && {c} -p hi", repo),
+                       (f"cd .. && {c} -p hi", s),
+                       (f"cd {s}-evil && {c} -p hi", repo),                            # same letters, other folder
+                       (f"cd {s}/gone; {c} -p hi", repo),                              # a failed cd stays in repo
+                       (f"cd ~/x && {c} -p hi", s),
+                       (f"cd $HOME && {c} -p hi", s),
+                       (f"(cd {repo} && {c} -p hi)", s),
+                       (f"cd {s}/p1 && {c} hi", repo),                                 # not print mode
+                       (f"cd {s}/p1 && {c} -p --add-dir {repo} hi", repo),
+                       (f"cd {s}/p1 && {c} -p --dangerously-skip-permissions hi", repo),
+                       (f"cd {s}/p1 && {c} -p --permission-mode bypassPermissions hi", repo),
+                       (f"cd {s}/p1 && co" + "dex exec hi", repo),
+                       (f"cd {s}/p1 && ls route/co" + "dex-home", repo),
+                       (f"ROUTE_GUARD_SPIKE_DIR={repo} {c} -p hi", repo)]
+            if linked:
+                refused.append((f"cd {s}/link && {c} -p hi", repo))                     # a junction out of it
+            for command, cwd in refused:
+                self.assertIsNotNone(run(command, cwd=cwd), command)
+        for root in ("C:/", "/", "spikes", "/c", "relative/spikes"):                    # a whole drive or no root
+            with mock.patch.dict(os.environ, {"ROUTE_GUARD_SPIKE_DIR": root}):
+                self.assertIsNotNone(run(f"{c} -p hi", cwd=s), root)
 
     def test_message_names_this_route(self):
         reason = self.deny("co" + "dex exec hi")["hookSpecificOutput"]["permissionDecisionReason"]
